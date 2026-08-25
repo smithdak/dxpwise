@@ -102,9 +102,13 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
     const r = raw as Record<string, unknown>;
     const rel = path.relative(rootDir, file);
     const segments = rel.split(path.sep);
+    const withoutExt = rel.replace(/\.json$/, "");
+    const qualifiedId = withoutExt.startsWith("platforms/")
+      ? withoutExt.slice("platforms/".length)
+      : withoutExt;
     records.push({
       id: String(r.op_id),
-      qualifiedId: `${segments[1]}/${segments[2]}/${String(r.op_id)}`,
+      qualifiedId,
       kind: "op",
       platform: segments[1],
       platformVersion: segments[2],
@@ -136,13 +140,18 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
     }
     const r = raw as Record<string, unknown>;
     const idField = WORK_ID_FIELDS.find((f) => typeof r[f] === "string");
-    const id = String(r[idField as string]);
+    const rawId = String(r[idField as string]);
+    const stem = path.basename(file, ".json");
+    const slug = stem
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
     const category = path.basename(path.dirname(file));
     records.push({
-      id: `${category}/${id}`,
-      qualifiedId: `${category}/${id}`,
+      id: `${category}/${slug}`,
+      qualifiedId: `agency/${category}/${slug}`,
       kind: "work",
-      title: typeof r.title === "string" ? r.title : id,
+      title: typeof r.title === "string" ? r.title : rawId,
       text: textFromRecord(r),
       sourceUrls: r.source_urls as string[],
       asOf: typeof r.as_of === "string" ? r.as_of : undefined,

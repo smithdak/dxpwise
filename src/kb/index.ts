@@ -69,7 +69,9 @@ export class KbIndex {
   constructor(records: IndexedRecord[]) {
     this.docs = records;
     for (const rec of records) {
-      const tokens = tokenize(`${rec.id} ${rec.title ?? ""} ${rec.text}`);
+      const tokens = tokenize(
+        `${rec.id} ${rec.qualifiedId} ${rec.qualifiedId} ${rec.title ?? ""} ${rec.text}`
+      );
       const tf = new Map<string, number>();
       for (const t of tokens) tf.set(t, (tf.get(t) ?? 0) + 1);
       this.docTokens.push(tf);
@@ -99,6 +101,7 @@ export class KbIndex {
     const terms = tokenize(query);
     const n = this.docs.length;
     const hits: SearchHit[] = [];
+    const slugTokens = new Set(terms);
     for (let i = 0; i < n; i++) {
       const rec = this.docs[i];
       if (!this.matchesFilters(rec, filters)) continue;
@@ -117,9 +120,19 @@ export class KbIndex {
         const tfNorm = (freq * (K1 + 1)) / (freq + K1 * (1 - B + B * (dl / (this.avgLen || 1))));
         score += idf * tfNorm;
       }
+      if (score > 0 && this.slugMatches(rec, slugTokens)) {
+        score *= 1.5;
+      }
       if (score > 0) hits.push({ record: rec, score });
     }
     hits.sort((a, b) => b.score - a.score || a.record.id.localeCompare(b.record.id));
     return hits.slice(0, limit);
+  }
+
+  private slugMatches(rec: IndexedRecord, queryTokens: Set<string>): boolean {
+    const slug = rec.qualifiedId.split("/").pop() ?? "";
+    const slugTerms = tokenize(slug);
+    if (slugTerms.length === 0) return false;
+    return slugTerms.every((t) => queryTokens.has(t));
   }
 }

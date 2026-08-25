@@ -20,6 +20,7 @@ export interface AskResult {
   question: string;
   answer: string;
   coverageLine: string;
+  coverageDeclaration: "covered" | "not covered" | undefined;
   citations: CitationReport;
   sources: SourceLine[];
   sourcesBlock: string;
@@ -30,12 +31,17 @@ export interface AskResult {
   toolCallsMade: number;
 }
 
-const NOT_COVERED_RE =
-  /no kb record|not covered|no coverage|does not (?:cover|document)|doesn't (?:cover|document)|outside the (?:scope|kb)|no record covers/i;
+const DECLARATION_RE = /^coverage\s*:\s*(not\s+covered|covered)\b/i;
 
-export function extractCoverageLine(answer: string): string {
-  const m = /(?:\*\*)?\s*coverage(?:\*\*)?\s*:?\s*(.+)/i.exec(answer);
-  return (m?.[1] ?? "").trim();
+export function extractCoverage(answer: string): {
+  line: string;
+  declaration: "covered" | "not covered" | undefined;
+} {
+  const m = /(?:\*\*)?\s*coverage(?:\*\*)?\s*:\s*(.+)/i.exec(answer);
+  const line = (m?.[1] ?? "").trim();
+  const decl = DECLARATION_RE.exec(`coverage: ${line}`);
+  if (!decl) return { line, declaration: undefined };
+  return { line, declaration: decl[1].toLowerCase() === "not covered" ? "not covered" : "covered" };
 }
 
 export interface Agent {
@@ -50,34 +56,57 @@ export function createAgent(ctx: AgentContext, provider: Provider): Agent {
   return {
     providerName: provider.name,
     model: provider.model,
-    async ask(question: string): Promise<AskResult> {
-      const loop = await runAgentLoop({
+  async ask(question: string): Promise<AskResult> {
+    const loop = await runAgentLoop({
+      provider,
+      system,
+      question,
+      tools: specs,
+      execute: (name, input) => executeTool(ctx, name, input),
+    });
+    let finalLoop = loop;
+    let citations = verifyCitations(loop.answer, ctx.records);
+    if (
+      extractCoverage(loop.answer).declaration === "covered" &&
+      citations.valid.length === 0
+    ) {
+      const retry = await runAgentLoop({
         provider,
         system,
-        question,
+        question:
+          question +
+          "\n\nIMPORTANT: your previous answer declared coverage but contained no citation markers. Re-answer, attaching an inline [platform/version/OP-XXX-nnn] marker to every claim, exactly as the tool outputs show the IDs.",
         tools: specs,
         execute: (name, input) => executeTool(ctx, name, input),
+        maxRounds: 3,
       });
-      const citations = verifyCitations(loop.answer, ctx.records);
-      const sources = sourcesForCitations(citations.valid, ctx.records);
-      const sourcesBlock = formatSourcesBlock(sources, ctx.kbRef);
-      const coverageLine = extractCoverageLine(loop.answer);
-      const covered =
-        citations.valid.length > 0 && !NOT_COVERED_RE.test(coverageLine);
-      return {
-        question,
-        answer: loop.answer,
-        coverageLine,
-        citations,
-        sources,
-        sourcesBlock,
-        covered,
-        provider: provider.name,
-        model: provider.model,
-        rounds: loop.rounds,
-        toolCallsMade: loop.toolCallsMade,
-      };
-    },
+      const retryCitations = verifyCitations(retry.answer, ctx.records);
+      if (retryCitations.valid.length > 0) {
+        finalLoop = retry;
+        citations = retryCitations;
+      }
+    }
+    const sources = sourcesForCitations(citations.valid, ctx.records);
+    const sourcesBlock = formatSourcesBlock(sources, ctx.kbRef);
+    const { line: coverageLine, declaration: coverageDeclaration } = extractCoverage(
+      finalLoop.answer
+    );
+    const covered = citations.valid.length > 0 && coverageDeclaration !== "not covered";
+    return {
+      question,
+      answer: finalLoop.answer,
+      coverageLine,
+      coverageDeclaration,
+      citations,
+      sources,
+      sourcesBlock,
+      covered,
+      provider: provider.name,
+      model: provider.model,
+      rounds: loop.rounds + Math.max(finalLoop.rounds - loop.rounds, 0),
+      toolCallsMade: loop.toolCallsMade + Math.max(finalLoop.toolCallsMade - loop.toolCallsMade, 0),
+    };
+  },
   };
 }
 
