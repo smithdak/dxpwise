@@ -12,7 +12,7 @@ Usage:
   open-dxp search <query> [filters]      Keyword search over KB records (no LLM)
                                          filters: platform:<p> version:<v> family:<OP-XXX> kind:<op|work>
   open-dxp web [--port N]                Serve the web UI + JSON API over the cached KB
-  open-dxp ask <question>                Cited agent answers (arrives in M2)
+  open-dxp ask <question>                Cited agent answers — LLM required (ANTHROPIC_API_KEY or OPENAI_API_KEY)
 
 Environment:
   OPEN_DXP_KB_REF                        Override default pinned ref
@@ -119,10 +119,16 @@ async function main(): Promise<number> {
       const args = parseArgs(rest);
       const port = typeof args.flags.port === "string" ? parseInt(args.flags.port, 10) : 8930;
       const { startWebServer } = await import("./web-server.js");
-      const handle = await startWebServer({ port: Number.isNaN(port) ? 8930 : port });
+      const { createAgentFromEnv } = await import("./agent/index.js");
+      const availability = await createAgentFromEnv();
+      const agent = availability.available ? availability.agent : undefined;
+      const handle = await startWebServer({ port: Number.isNaN(port) ? 8930 : port, agent });
       console.log(
         `open-dxp web · http://localhost:${handle.port}\n` +
-          `serving the KB snapshot with citations; ctrl-c to stop`
+          (agent
+            ? `agent: ${agent.providerName}/${agent.model} — the Ask tab is live\n`
+            : `agent: not configured (set ANTHROPIC_API_KEY or OPENAI_API_KEY to enable Ask)\n`) +
+          `serving the KB snapshot with citations; ctrl-c to stop`,
       );
       return new Promise<number>((resolve) => {
         const shutdown = () => {
@@ -134,11 +140,47 @@ async function main(): Promise<number> {
       });
     }
     case "ask": {
-      process.stderr.write(
-        "`open-dxp ask` lands in M2 (tool-using agent with citation guardrails).\n" +
-          "Until then use `open-dxp search`.\n",
-      );
-      return 2;
+      const args = parseArgs(rest);
+      const question = args.rest.join(" ").trim();
+      if (!question) {
+        process.stderr.write('usage: open-dxp ask "<question>"\n');
+        return 1;
+      }
+      const { createAgentFromEnv } = await import("./agent/index.js");
+      const availability = await createAgentFromEnv();
+      if (!availability.available) {
+        console.error(`error: ${availability.reason}`);
+        return 2;
+      }
+      const agent = availability.agent;
+      console.error(`asking ${agent.providerName}/${agent.model} — searching the KB …`);
+      const result = await agent.ask(question);
+      if (args.flags.json === true) {
+        console.log(
+          JSON.stringify(
+            {
+              question: result.question,
+              answer: result.answer,
+              covered: result.covered,
+              citations: result.citations,
+              sources: result.sources,
+              provider: result.provider,
+              model: result.model,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        console.log(result.answer);
+        if (result.sourcesBlock) console.log(`\n${result.sourcesBlock}`);
+        if (result.citations.invalid.length > 0) {
+          console.error(
+            `warning: ${result.citations.invalid.length} citation marker(s) did not resolve to KB records: ${result.citations.invalid.join(", ")}`,
+          );
+        }
+      }
+      return 0;
     }
     default:
       process.stderr.write(`unknown command: ${command}\n\n${USAGE}`);

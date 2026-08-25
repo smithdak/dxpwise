@@ -32,6 +32,24 @@ export interface StatusResponse {
   ref: string;
   ops: number;
   work: number;
+  agent?: { available: boolean; provider?: string; model?: string };
+}
+
+export interface AskResponse {
+  question: string;
+  answer: string;
+  covered: boolean;
+  citations: { cited: string[]; valid: string[]; invalid: string[] };
+  sources: Array<{
+    id: string;
+    where: string;
+    confidence?: string;
+    asOf?: string;
+    urls: string[];
+  }>;
+  sourcesBlock: string;
+  provider: string;
+  model: string;
 }
 
 function buildParams(f: SearchFilters, limit: number): URLSearchParams {
@@ -55,4 +73,15 @@ export async function fetchStatus(): Promise<StatusResponse> {
   const res = await fetch("/api/status");
   if (!res.ok) throw new Error(`status failed (${res.status})`);
   return res.json();
+}
+
+export async function fetchAsk(q: string): Promise<AskResponse> {
+  const res = await fetch("/api/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ q }),
+  });
+  const body = await res.json().catch(() => ({ error: `request failed (${res.status})` }));
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `ask failed (${res.status})`);
+  return body as AskResponse;
 }

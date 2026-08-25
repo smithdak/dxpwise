@@ -24,3 +24,10 @@ export const EXAMPLE_QUERIES = [
   "rate limits deployment",
   "cache invalidation",
 ];
+
+export const EXAMPLE_QUESTIONS = [
+  "How do I migrate content into Sitecore XM Cloud?",
+  "What breaks when upgrading Umbraco 8 to 13?",
+  "How does the Optimizely CMS 11 to 12 upgrade work?",
+  "What rate limits apply when deploying to XM Cloud?",
+];

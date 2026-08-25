@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchSearch, fetchStatus, type SearchHit } from "../api";
+import { fetchSearch, type SearchHit } from "../api";
 import { EXAMPLE_QUERIES, FAMILIES, PLATFORMS } from "../constants";
 import { RefChip } from "../components/RefChip";
 import { ConfidenceStamp } from "../components/ConfidenceStamp";
@@ -53,10 +53,8 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
     family: params.family,
     kind: params.kind,
   };
-  const hasFilters =
-    !!filters.platform || !!filters.version || !!filters.family || !!filters.kind;
+  const hasFilters = !!filters.platform || !!filters.version || !!filters.family || !!filters.kind;
 
-  const status = useQuery({ queryKey: ["status"], queryFn: fetchStatus });
   const results = useQuery({
     queryKey: ["search", filters],
     queryFn: () => fetchSearch(filters),
@@ -84,7 +82,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
       if ((e.key === "j" || e.key === "k") && !typing) {
         e.preventDefault();
         const rows = Array.from(
-          listRef.current?.querySelectorAll<HTMLButtonElement>("button.row-head") ?? []
+          listRef.current?.querySelectorAll<HTMLButtonElement>("button.row-head") ?? [],
         );
         if (rows.length === 0) return;
         const active = document.activeElement as HTMLButtonElement | null;
@@ -104,37 +102,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
   }
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="wordmark">
-          open-dxp<span className="wordmark-dot">.</span>
-        </div>
-        <nav className="tabs" aria-label="Surfaces">
-          <button type="button" className="tab tab-active" aria-current="page">
-            Search
-          </button>
-          <button
-            type="button"
-            className="tab"
-            disabled
-            title="Arrives with the M2 agent — every answer will carry the same citations."
-          >
-            Ask
-            <span className="tab-soon">M2</span>
-          </button>
-        </nav>
-        <div className="kb-meta mono" aria-label="Knowledge base snapshot">
-          {status.data && (
-            <>
-              <span className="kb-ref">KB@{status.data.ref.slice(0, 7)}</span>
-              <span className="kb-counts">
-                {status.data.ops} ops · {status.data.work} work
-              </span>
-            </>
-          )}
-        </div>
-      </header>
-
+    <>
       <form className="querybar" role="search" onSubmit={(e) => e.preventDefault()}>
         <select
           aria-label="Platform filter"
@@ -208,8 +176,8 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
           <div className="state-block" role="alert">
             <h2>The KB snapshot is unreachable.</h2>
             <p>
-              The server could not read a dxp-kb snapshot. Run{" "}
-              <code>open-dxp kb update</code> and reload.
+              The server could not read a dxp-kb snapshot. Run <code>open-dxp kb update</code> and
+              reload.
             </p>
           </div>
         )}
@@ -256,20 +224,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
           </ul>
         )}
       </main>
-
-      <footer className="hints mono">
-        <span>
-          <kbd>/</kbd> search
-        </span>
-        <span>
-          <kbd>j</kbd>/<kbd>k</kbd> move
-        </span>
-        <span>
-          <kbd>enter</kbd> expand row
-        </span>
-        <span className="hints-right">answers cite sources · nothing merges uncited</span>
-      </footer>
-    </div>
+    </>
   );
 }
 

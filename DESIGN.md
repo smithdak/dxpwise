@@ -100,6 +100,7 @@ components:
 open-dxp's web surface is a code-review queue for knowledge: every answer lands like a reviewed changeset, with its receipts in the gutter — record ID, exact version track, confidence grade, and `as_of` date on identical columns, every time. The aesthetic philosophy is precise and calm: flat hairline-ruled rows on green-tinted review paper, one accent reserved for what is verified, and zero decoration that does not encode state. The visual anti-reference is the generic AI-search dashboard — centered logo, rounded hero input, feature cards; none of that grammar appears here.
 
 **Key Characteristics:**
+
 - Queue-of-rows topology, never card grids; identical metadata columns per row (end-label discipline).
 - Provenance is always visible; a row without receipts is a defect, not a style choice.
 - Depth comes from one inset hairline ring and tonal banding — never shadows.
@@ -110,13 +111,16 @@ open-dxp's web surface is a code-review queue for knowledge: every answer lands 
 A restrained paper-and-ink palette where a single verification green carries all affirmative state, and amber/red exist only as confidence grades.
 
 ### Primary
+
 - **Verification Green** (#177245): cited/active state — active tab underline, KB ref, source links, focus rings, selection ring. Its rarity is the point; it never fills fields.
 
 ### Secondary
+
 - **Grade Amber** (#8a5c00): `medium` confidence stamps only, always with a dotted border.
 - **Grade Red** (#a13a3a): `low` confidence stamps only, always with a diagonal hatch wash.
 
 ### Neutral
+
 - **Review Paper** (#fafbf9): page ground.
 - **Surface White** (#ffffff): inputs, chips, open rows.
 - **Band** (#eef2ee): query bar, hover rows, skeleton.
@@ -126,6 +130,7 @@ A restrained paper-and-ink palette where a single verification green carries all
 - **Ink Muted** (#55635c): secondary text tinted from the ink hue — gray is never used raw.
 
 ### Named Rules
+
 **The One Accent Rule.** Verification green marks verified, cited, or active — nothing else. Amber and red appear only on confidence stamps.
 **The Hatch Rule.** Color never carries state alone: `medium` stamps dot their border, `low` stamps carry a diagonal hatch wash.
 **The Tinted Ink Rule.** Secondary text derives from the ink hue (#55635c); raw gray on paper is a defect.
@@ -138,6 +143,7 @@ A restrained paper-and-ink palette where a single verification green carries all
 **Character:** One engineered signage grotesque carries everything; mono is reserved for measurement. Hierarchy is built from weight and size steps inside a tight ramp, never from a second family.
 
 ### Hierarchy
+
 - **Wordmark** (700, 1.0625rem): product name only; the green period is part of the mark.
 - **Title** (400, 0.9375rem): result row titles, single line with ellipsis on desktop.
 - **Body** (400, 1rem, 1.45): search input, summaries capped at 68ch.
@@ -145,6 +151,7 @@ A restrained paper-and-ink palette where a single verification green carries all
 - **Stamp** (500, 0.6875rem, 0.08em tracking, uppercase): HIGH / MED / LOW grades.
 
 ### Named Rules
+
 **The Data-Mono Rule.** Overpass Mono renders record IDs, version tracks, dates, counts, URLs, and keycaps — never buttons, headings, or prose.
 
 ## Layout
@@ -156,6 +163,7 @@ Single-column queue under a full-width query bar. The query bar wraps: filter se
 The system is flat. Depth is tonal and linear: band/surface layering, hairline rules, and exactly one depth device — a 1px inset verification-green ring on the open row (`box-shadow: inset 0 0 0 1px`). No drop shadows anywhere; keycaps suggest depth with a 2px bottom border, not a shadow.
 
 ### Named Rules
+
 **The Hairline Selection Rule.** Selection and expansion are marked by the inset 1px accent ring on a white surface — never filled blocks, never side stripes.
 
 ## Shapes

@@ -42,8 +42,8 @@ Every result carries its record ID, platform **and version track**, confidence, 
 | `open-dxp kb update [--ref <tag\|sha>]` | Fetch/refresh the KB snapshot into the local cache                     |
 | `open-dxp kb status`                    | Show cached ref and record counts                                      |
 | `open-dxp search <query> [filters]`     | BM25 keyword search (`platform:` `version:` `family:` `kind:` filters) |
-| `open-dxp web [--port N]`               | Serve the web UI (review-queue search over the KB) + JSON API          |
-| `open-dxp ask <question>`               | Cited agent answers — arrives in M2                                    |
+| `open-dxp web [--port N]`               | Serve the web UI (search + cited agent Ask) + JSON API                 |
+| `open-dxp ask <question>`               | Cited agent answer; every claim tagged and verified against the KB     |
 
 Environment: `OPEN_DXP_KB_REF` overrides the default pinned ref · `OPEN_DXP_GITHUB_TOKEN` / `GITHUB_TOKEN` authenticates KB fetches · `OPEN_DXP_KB_PATH` points at a local dxp-kb checkout instead of the cache.
 
@@ -58,6 +58,19 @@ open-dxp web        # http://localhost:8930
 The web UI is a review queue, not a chat box: every row carries its op ID, exact version track, confidence stamp, and ringed `as_of` date; expanding a row reveals the vendor sources. Filters and query live in the URL, so any search is a permalink. Keyboard-first: `/` searches, `j`/`k` move, `Enter` expands. The JSON API: `GET /api/search?q=&platform=&version=&family=&kind=&limit=`, `GET /api/status`.
 
 For a hosted demo, build the included `Dockerfile` — it bakes a KB snapshot at image build time (needs `GITHUB_TOKEN` with read access to dxp-kb until that repo goes public).
+
+## Ask (the agent)
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-…   # or OPENAI_API_KEY, or OPEN_DXP_BASE_URL for any OpenAI-compatible endpoint
+open-dxp ask "How do I migrate content into XM Cloud?"
+```
+
+The agent answers **only** from KB records via three tools (`search_ops`, `get_op`, `list_platforms`). Every factual claim carries an inline `[OP-XXX-nnn]` marker; the Sources block is built mechanically from the cited records, so vendor URLs always come from the KB — never generated. When nothing covers the question, it says so. `--json` emits structured output (`answer`, `covered`, `citations`, `sources`).
+
+Config: `OPEN_DXP_PROVIDER` (anthropic|openai) · `OPEN_DXP_MODEL` (default `claude-sonnet-4-5` / `gpt-4o`) · `OPEN_DXP_BASE_URL` for OpenAI-compatible endpoints (Ollama, vLLM, OpenRouter).
+
+The web **Ask** tab uses the same agent when the server is started with a provider key; without one it says so honestly.
 
 ## Why citations are the product
 
@@ -77,9 +90,9 @@ open-dxp ships no data. The KB snapshot is downloaded from [`smithdak/dxp-kb`](h
 
 - **M1** ✅ scaffold, KB loader/validator, BM25 index, `kb update`, `search`
 - **M1.5** ✅ web interface: review-queue search UI (`open-dxp web`), JSON API, container
-- **M2** tool-using agent loop (`ask`) with citation-enforced prompts, pluggable LLM providers
+- **M2** ✅ tool-using agent (`ask`, web Ask tab) with citation verification — sources built from KB records, never the model
 - **M3** eval harness: gold-record-derived Q&A cases, ≥90% citation fidelity before publish
-- **M4** README polish, npm publish 0.1.0
+- **M4** npm publish 0.1.0
 
 ## Contributing
 

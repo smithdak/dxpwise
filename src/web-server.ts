@@ -9,6 +9,20 @@ import { DEFAULT_KB_REF, kbCacheDir } from "./config.js";
 
 export interface WebServerOptions {
   port?: number;
+  agent?: {
+    ask(question: string): Promise<{
+      question: string;
+      answer: string;
+      citations: { valid: string[]; invalid: string[] };
+      sources: unknown[];
+      sourcesBlock: string;
+      covered: boolean;
+      provider: string;
+      model: string;
+    }>;
+    providerName: string;
+    model: string;
+  };
 }
 
 interface HitJson {
@@ -60,7 +74,7 @@ async function respondText(res: ServerResponse, status: number, message: string)
 async function serveStatic(
   res: ServerResponse,
   distDir: string,
-  urlPath: string
+  urlPath: string,
 ): Promise<boolean> {
   let distStat;
   try {
@@ -108,24 +122,61 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
   close: () => void;
 }> {
   const localPath = process.env.OPEN_DXP_KB_PATH;
-  const ref =
-    process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
+  const ref = process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
   const dir = resolveKbDir(localPath, ref);
   const { records, stats } = await loadKb(dir);
   if (records.length === 0) {
     throw new Error(`no KB records at ${dir} — run \`open-dxp kb update\` first`);
   }
   const index = new KbIndex(records);
-  const distDir = path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "..",
-    "web-dist"
-  );
+  const agent = opts.agent;
+  const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "web-dist");
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
     if (url.pathname === "/api/status") {
-      await respondJson(res, 200, { ref, ops: stats.ops, work: stats.work });
+      await respondJson(res, 200, {
+        ref,
+        ops: stats.ops,
+        work: stats.work,
+        agent: agent
+          ? { available: true, provider: agent.providerName, model: agent.model }
+          : { available: false },
+      });
+      return;
+    }
+    if (url.pathname === "/api/ask") {
+      if (req.method !== "POST") {
+        await respondJson(res, 405, { error: "POST required" });
+        return;
+      }
+      if (!agent) {
+        await respondJson(res, 503, {
+          error:
+            "agent not configured — set ANTHROPIC_API_KEY or OPENAI_API_KEY on the server and restart",
+        });
+        return;
+      }
+      let body: { q?: unknown };
+      try {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) chunks.push(chunk as Buffer);
+        body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+      } catch {
+        await respondJson(res, 400, { error: "invalid JSON body" });
+        return;
+      }
+      const q = typeof body.q === "string" ? body.q.trim() : "";
+      if (!q) {
+        await respondJson(res, 400, { error: "q required" });
+        return;
+      }
+      try {
+        const result = await agent.ask(q);
+        await respondJson(res, 200, result);
+      } catch (err) {
+        await respondJson(res, 502, { error: (err as Error).message });
+      }
       return;
     }
     if (url.pathname === "/api/search") {
@@ -171,11 +222,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
     }
     const served = await serveStatic(res, distDir, url.pathname);
     if (!served) {
-      await respondText(
-        res,
-        404,
-        "web UI not built — run `npm run build -w web` and reinstall"
-      );
+      await respondText(res, 404, "web UI not built — run `npm run build -w web` and reinstall");
     }
   }
 
