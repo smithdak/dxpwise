@@ -104,6 +104,7 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
     const segments = rel.split(path.sep);
     records.push({
       id: String(r.op_id),
+      qualifiedId: `${segments[1]}/${segments[2]}/${String(r.op_id)}`,
       kind: "op",
       platform: segments[1],
       platformVersion: segments[2],
@@ -139,6 +140,7 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
     const category = path.basename(path.dirname(file));
     records.push({
       id: `${category}/${id}`,
+      qualifiedId: `${category}/${id}`,
       kind: "work",
       title: typeof r.title === "string" ? r.title : id,
       text: textFromRecord(r),

@@ -19,6 +19,7 @@ import {
 export interface AskResult {
   question: string;
   answer: string;
+  coverageLine: string;
   citations: CitationReport;
   sources: SourceLine[];
   sourcesBlock: string;
@@ -27,6 +28,14 @@ export interface AskResult {
   model: string;
   rounds: number;
   toolCallsMade: number;
+}
+
+const NOT_COVERED_RE =
+  /no kb record|not covered|no coverage|does not (?:cover|document)|doesn't (?:cover|document)|outside the (?:scope|kb)|no record covers/i;
+
+export function extractCoverageLine(answer: string): string {
+  const m = /(?:\*\*)?\s*coverage(?:\*\*)?\s*:?\s*(.+)/i.exec(answer);
+  return (m?.[1] ?? "").trim();
 }
 
 export interface Agent {
@@ -52,13 +61,17 @@ export function createAgent(ctx: AgentContext, provider: Provider): Agent {
       const citations = verifyCitations(loop.answer, ctx.records);
       const sources = sourcesForCitations(citations.valid, ctx.records);
       const sourcesBlock = formatSourcesBlock(sources, ctx.kbRef);
+      const coverageLine = extractCoverageLine(loop.answer);
+      const covered =
+        citations.valid.length > 0 && !NOT_COVERED_RE.test(coverageLine);
       return {
         question,
         answer: loop.answer,
+        coverageLine,
         citations,
         sources,
         sourcesBlock,
-        covered: citations.valid.length > 0,
+        covered,
         provider: provider.name,
         model: provider.model,
         rounds: loop.rounds,
@@ -109,16 +122,16 @@ export interface AgentAvailability {
   provider?: string;
   model?: string;
 }
-
 export async function loadAgentContext(): Promise<AgentContext> {
-  const ref = process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
+  const ref =
+    process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
   const dir = process.env.OPEN_DXP_KB_PATH ?? kbCacheDir(ref);
   const { records } = await loadKb(dir);
   if (records.length === 0) {
     throw new Error("no KB records — run `open-dxp kb update` first");
   }
   const index = new KbIndex(records);
-  return { index, records, kbRef: ref };
+  return { index, records, kbRef: ref, kbRoot: dir };
 }
 
 export async function createAgentFromEnv(): Promise<

@@ -161,6 +161,7 @@ async function main(): Promise<number> {
             {
               question: result.question,
               answer: result.answer,
+              coverage_line: result.coverageLine,
               covered: result.covered,
               citations: result.citations,
               sources: result.sources,
@@ -174,9 +175,9 @@ async function main(): Promise<number> {
       } else {
         console.log(result.answer);
         if (result.sourcesBlock) console.log(`\n${result.sourcesBlock}`);
-        if (result.citations.invalid.length > 0) {
+        if (result.citations.invalid.length > 0 || result.citations.ambiguous.length > 0) {
           console.error(
-            `warning: ${result.citations.invalid.length} citation marker(s) did not resolve to KB records: ${result.citations.invalid.join(", ")}`,
+            `warning: ${result.citations.invalid.length} unresolvable + ${result.citations.ambiguous.length} ambiguous citation marker(s): ${[...result.citations.invalid, ...result.citations.ambiguous].join(", ")}`
           );
         }
       }

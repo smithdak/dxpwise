@@ -38,8 +38,9 @@ export interface StatusResponse {
 export interface AskResponse {
   question: string;
   answer: string;
+  coverage_line?: string;
   covered: boolean;
-  citations: { cited: string[]; valid: string[]; invalid: string[] };
+  citations: { cited: string[]; valid: string[]; invalid: string[]; ambiguous?: string[] };
   sources: Array<{
     id: string;
     where: string;

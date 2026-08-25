@@ -692,6 +692,7 @@ textarea {
   margin: 0 0.15rem;
   vertical-align: 0.1em;
   user-select: none;
+  word-break: break-all;
 }
 
 .answer-sources {

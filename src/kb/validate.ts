@@ -7,6 +7,7 @@ export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
 export interface IndexedRecord {
   id: string;
+  qualifiedId: string;
   kind: "op" | "work";
   platform?: string;
   platformVersion?: string;
