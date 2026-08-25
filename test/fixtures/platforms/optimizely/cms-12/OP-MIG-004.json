@@ -1,0 +1,14 @@
+{
+  "op_id": "OP-MIG-004",
+  "platform": "optimizely",
+  "platform_version": "cms-12",
+  "native_term": "Service API bulk import",
+  "summary": "Bulk import via the Service API on Optimizely CMS 12.",
+  "procedure": "1. Chunk-upload the .episerverdata file. 2. POST the upload identifier.",
+  "fidelity": "exact",
+  "source_urls": ["https://docs.developers.optimizely.com/cms/service-api/import"],
+  "source_dates": ["2026-05-20"],
+  "as_of": "2026-08-24",
+  "confidence": "medium",
+  "extracted_by": "test-fixture"
+}

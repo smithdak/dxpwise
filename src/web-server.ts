@@ -13,7 +13,7 @@ export interface WebServerOptions {
     ask(question: string): Promise<{
       question: string;
       answer: string;
-      citations: { valid: string[]; invalid: string[] };
+      citations: { valid: string[]; invalid: string[]; ambiguous?: string[] };
       sources: unknown[];
       sourcesBlock: string;
       covered: boolean;

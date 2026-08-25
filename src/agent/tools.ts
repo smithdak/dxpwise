@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import type { IndexedRecord } from "../kb/validate.js";
 import type { KbIndex, SearchFilters } from "../kb/index.js";
 import type { ToolResult, ToolSpec } from "./types.js";
@@ -6,6 +8,7 @@ export interface AgentContext {
   index: KbIndex;
   records: IndexedRecord[];
   kbRef: string;
+  kbRoot: string;
 }
 
 export function toolSpecs(): ToolSpec[] {
@@ -30,11 +33,16 @@ export function toolSpecs(): ToolSpec[] {
     {
       name: "get_op",
       description:
-        "Fetch one full KB record by ID (from search_ops hits): summary, procedure, constraints, failure modes, limits, source URLs, confidence, as_of date.",
+        "Fetch one full KB record: summary, procedure, constraints, failure modes, limits, source URLs, confidence, as_of date. Pass the qualified ID from search results (platform/version/OP-XXX-nnn) — bare op IDs are ambiguous across version tracks and will be rejected when they collide.",
       inputSchema: {
         type: "object",
         properties: {
-          id: { type: "string", description: "Record ID like OP-MIG-004" },
+          id: {
+            type: "string",
+            description: "Qualified ID like sitecore/xm-cloud/OP-MIG-004 (preferred), or bare OP-MIG-004 when unique",
+          },
+          platform: { type: "string", description: "Alternative disambiguation: platform slug" },
+          version: { type: "string", description: "Alternative disambiguation: version track" },
         },
         required: ["id"],
       },
@@ -47,18 +55,18 @@ export function toolSpecs(): ToolSpec[] {
     },
   ];
 }
-
 function hitLine(record: IndexedRecord, score: number): string {
-  const where = record.kind === "op" ? `${record.platform}/${record.platformVersion}` : "agency";
+  const where =
+    record.kind === "op" ? `${record.platform}/${record.platformVersion}` : "agency";
   const conf = record.confidence ?? "unknown";
-  return `${record.id} | ${where} | confidence ${conf} | as_of ${record.asOf ?? "unknown"} | score ${score.toFixed(2)} | ${record.title ?? ""}`;
+  return `${record.qualifiedId} | ${where} | confidence ${conf} | as_of ${record.asOf ?? "unknown"} | score ${score.toFixed(2)} | ${record.title ?? ""}`;
 }
 
-export function executeTool(
+export async function executeTool(
   ctx: AgentContext,
   name: string,
-  input: Record<string, unknown>,
-): ToolResult {
+  input: Record<string, unknown>
+): Promise<ToolResult> {
   try {
     switch (name) {
       case "search_ops": {
@@ -85,17 +93,49 @@ export function executeTool(
         };
       }
       case "get_op": {
-        const id = String(input.id ?? "");
-        const record = ctx.records.find((r) => r.id === id);
-        if (!record) {
+        const id = String(input.id ?? "").trim();
+        const platform = typeof input.platform === "string" ? input.platform : undefined;
+        const version = typeof input.version === "string" ? input.version : undefined;
+        let candidates: IndexedRecord[];
+        if (platform && version) {
+          candidates = ctx.records.filter(
+            (r) => r.id === id && r.platform === platform && r.platformVersion === version
+          );
+        } else {
+          const lower = id.toLowerCase();
+          candidates = ctx.records.filter(
+            (r) => r.qualifiedId.toLowerCase() === lower || r.id === id
+          );
+        }
+        if (candidates.length === 0) {
           return {
             id: "",
             name,
-            content: `NO RECORD with id ${id}. Use search_ops to find valid IDs. Never cite an ID you have not seen in tool output.`,
+            content: `NO RECORD matching "${id}"${platform ? ` on ${platform}/${version}` : ""}. Use search_ops to find valid IDs — op IDs repeat across version tracks, so prefer the qualified form platform/version/OP-XXX-nnn shown in search results.`,
             isError: true,
           };
         }
-        return { id: "", name, content: JSON.stringify(record, null, 1) };
+        if (candidates.length > 1) {
+          const tracks = candidates.map((r) => r.qualifiedId).join(", ");
+          return {
+            id: "",
+            name,
+            content: `AMBIGUOUS: ${id} exists on multiple version tracks (${tracks}). Re-call get_op with the qualified ID, e.g. {"id": "${candidates[0].qualifiedId}"}.`,
+            isError: true,
+          };
+        }
+        const record = candidates[0];
+        try {
+          const raw = await readFile(path.join(ctx.kbRoot, record.filePath), "utf8");
+          return { id: "", name, content: raw };
+        } catch (err) {
+          return {
+            id: "",
+            name,
+            content: `record ${record.qualifiedId} found in index but its file (${record.filePath}) could not be read: ${(err as Error).message}`,
+            isError: true,
+          };
+        }
       }
       case "list_platforms": {
         const platforms = new Map<string, Set<string>>();

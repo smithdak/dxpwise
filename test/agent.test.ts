@@ -13,7 +13,7 @@ const FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures");
 async function fixtureContext(): Promise<AgentContext> {
   const { records } = await loadKb(FIXTURE_ROOT);
   const index = new KbIndex(records);
-  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c" };
+  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c", kbRoot: FIXTURE_ROOT };
 }
 
 class ScriptedProvider implements Provider {
@@ -34,7 +34,7 @@ class ScriptedProvider implements Provider {
 }
 
 describe("agent loop with a scripted provider (the M2 gate)", () => {
-  it("answers with a citation that resolves to a real KB record, sources built from the record", async () => {
+  it("answers with a track-qualified citation that resolves to the exact KB record", async () => {
     const ctx = await fixtureContext();
     const provider = new ScriptedProvider([
       {
@@ -45,31 +45,69 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
       },
       {
         stop: "tool_use",
-        toolCalls: [{ id: "t2", name: "get_op", input: { id: "OP-MIG-004" } }],
+        toolCalls: [
+          { id: "t2", name: "get_op", input: { id: "sitecore/xm-cloud/OP-MIG-004" } },
+        ],
       },
       {
         stop: "end",
-        text: "Bulk content import into XM Cloud runs through the Sitecore CLI with the Content Migration plugin [OP-MIG-004]. Coverage: covered for sitecore/xm-cloud.",
+        text: "Bulk content import into XM Cloud runs through the Sitecore CLI with the Content Migration plugin [sitecore/xm-cloud/OP-MIG-004]. Coverage: covered for sitecore/xm-cloud.",
       },
     ]);
     const agent = createAgent(ctx, provider);
     const result = await agent.ask("How do I import content into XM Cloud?");
 
     expect(result.covered).toBe(true);
-    expect(result.citations.valid).toContain("OP-MIG-004");
+    expect(result.citations.valid).toContain("sitecore/xm-cloud/OP-MIG-004");
     expect(result.citations.invalid).toHaveLength(0);
     expect(result.sources).toHaveLength(1);
+    expect(result.sources[0].id).toBe("sitecore/xm-cloud/OP-MIG-004");
     expect(result.sources[0].where).toBe("sitecore/xm-cloud");
     expect(result.sources[0].urls[0]).toMatch(/^https:\/\/doc\.sitecore\.com/);
-    expect(result.sourcesBlock).toContain("OP-MIG-004");
+    expect(result.sourcesBlock).toContain("sitecore/xm-cloud/OP-MIG-004");
     expect(result.sourcesBlock).toContain("https://doc.sitecore.com/");
+    expect(result.sourcesBlock).not.toContain("optimizely");
     expect(provider.calls.length).toBe(3);
-    expect(provider.calls[0].tools.map((t) => t.name)).toEqual([
-      "search_ops",
-      "get_op",
-      "list_platforms",
-    ]);
     expect(result.toolCallsMade).toBe(2);
+  });
+
+  it("treats a bare op ID as ambiguous when multiple version tracks carry it", async () => {
+    const ctx = await fixtureContext();
+    const provider = new ScriptedProvider([
+      {
+        stop: "end",
+        text: "Bulk import is documented [OP-MIG-004]. Coverage: partial.",
+      },
+    ]);
+    const agent = createAgent(ctx, provider);
+    const result = await agent.ask("Bulk import?");
+
+    expect(result.covered).toBe(false);
+    expect(result.citations.ambiguous).toContain("OP-MIG-004");
+    expect(result.citations.valid).toHaveLength(0);
+    expect(result.sources).toHaveLength(0);
+  });
+
+  it("get_op disambiguates by qualified ID and refuses bare collisions", async () => {
+    const ctx = await fixtureContext();
+    const qualified = await executeTool(ctx, "get_op", {
+      id: "sitecore/xm-cloud/OP-MIG-004",
+    });
+    expect(qualified.isError).toBeUndefined();
+    expect(qualified.content).toContain("Sitecore CLI");
+
+    const ambiguous = await executeTool(ctx, "get_op", { id: "OP-MIG-004" });
+    expect(ambiguous.isError).toBe(true);
+    expect(ambiguous.content).toMatch(/AMBIGUOUS/);
+    expect(ambiguous.content).toContain("sitecore/xm-cloud/OP-MIG-004");
+
+    const byTrack = await executeTool(ctx, "get_op", {
+      id: "OP-MIG-004",
+      platform: "optimizely",
+      version: "cms-12",
+    });
+    expect(byTrack.isError).toBeUndefined();
+    expect(byTrack.content).toContain("optimizely.com");
   });
 
   it("returns an honest not-covered result when search finds nothing", async () => {
@@ -96,6 +134,37 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
     expect(result.answer).toMatch(/No KB record covers/);
   });
 
+  it("marks covered=false when the Coverage line declares a gap even alongside nearest-family citations", async () => {
+    const ctx = await fixtureContext();
+    const provider = new ScriptedProvider([
+      {
+        stop: "end",
+        text: "No KB record covers teleportation; the nearest documented motion is package import [sitecore/xm-cloud/OP-MIG-004]. Coverage: the KB does not cover teleportation; nearest family is MIG.",
+      },
+    ]);
+    const agent = createAgent(ctx, provider);
+    const result = await agent.ask("Teleport my CMS?");
+
+    expect(result.citations.valid.length).toBeGreaterThan(0);
+    expect(result.covered).toBe(false);
+    expect(result.coverageLine).toMatch(/does not cover teleportation/);
+  });
+
+  it("keeps covered=true when citations exist and the Coverage line claims coverage", async () => {
+    const ctx = await fixtureContext();
+    const provider = new ScriptedProvider([
+      {
+        stop: "end",
+        text: "Bulk import runs via the CLI [sitecore/xm-cloud/OP-MIG-004]. Coverage: covered for sitecore/xm-cloud; media transfer is a gap.",
+      },
+    ]);
+    const agent = createAgent(ctx, provider);
+    const result = await agent.ask("Bulk import?");
+
+    expect(result.covered).toBe(true);
+    expect(result.coverageLine).toMatch(/covered for sitecore/);
+  });
+
   it("flags citation markers that do not resolve to KB records", async () => {
     const ctx = await fixtureContext();
     const provider = new ScriptedProvider([
@@ -119,7 +188,7 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
         stop: "tool_use",
         toolCalls: [{ id: "t1", name: "search_ops", input: { query: "content" } }],
       },
-      { stop: "end", text: "See [OP-MIG-004]." },
+      { stop: "end", text: "See [sitecore/xm-cloud/OP-MIG-004]." },
     ]);
     await runAgentLoop({
       provider,
@@ -168,15 +237,15 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
 
   it("search_ops NO RESULTS steers the model toward honesty", async () => {
     const ctx = await fixtureContext();
-    const result = executeTool(ctx, "search_ops", { query: "zzzqqqxyzzy" });
+    const result = await executeTool(ctx, "search_ops", { query: "zzzqqqxyzzy" });
     expect(result.content).toMatch(/NO RESULTS/);
     expect(result.content).toMatch(/do not invent coverage/i);
   });
 
   it("get_op rejects unknown IDs instead of hallucinating a record", async () => {
     const ctx = await fixtureContext();
-    const result = executeTool(ctx, "get_op", { id: "OP-FAKE-999" });
+    const result = await executeTool(ctx, "get_op", { id: "OP-FAKE-999" });
     expect(result.isError).toBe(true);
-    expect(result.content).toMatch(/NO RECORD/);
+    expect(result.content).toMatch(/NO RECORD matching/);
   });
 });

@@ -61,6 +61,7 @@ export async function runSearch(
         rejected: stats.rejected.length,
         hits: hits.map((h) => ({
           id: h.record.id,
+          qualified_id: h.record.qualifiedId,
           kind: h.record.kind,
           platform: h.record.platform,
           version: h.record.platformVersion,
@@ -91,7 +92,7 @@ export async function runSearch(
     const where = r.kind === "op" ? `${r.platform}/${r.platformVersion}` : "agency";
     const conf = r.confidence ? ` · confidence ${r.confidence}` : "";
     const asOf = r.asOf ? ` · as_of ${r.asOf}` : "";
-    lines.push(`${i + 1}. ${r.id} · ${where}${conf}${asOf}`);
+    lines.push(`${i + 1}. ${r.qualifiedId} · ${where}${conf}${asOf}`);
     if (r.title) lines.push(`   ${r.title}`);
     if (r.summary) lines.push(`   ${r.summary.slice(0, 160)}${r.summary.length > 160 ? "…" : ""}`);
     lines.push(
