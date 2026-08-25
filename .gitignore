@@ -1,3 +1,10 @@
 node_modules/
 dist/
+web-dist/
 *.tgz
+
+# impeccable ephemeral artifacts (screenshots, live-mode state, local config)
+.impeccable/*
+!.impeccable/design.json
+# impeccable skill install (vendored tooling)
+.opencode/

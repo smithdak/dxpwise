@@ -42,9 +42,22 @@ Every result carries its record ID, platform **and version track**, confidence, 
 | `open-dxp kb update [--ref <tag\|sha>]` | Fetch/refresh the KB snapshot into the local cache                     |
 | `open-dxp kb status`                    | Show cached ref and record counts                                      |
 | `open-dxp search <query> [filters]`     | BM25 keyword search (`platform:` `version:` `family:` `kind:` filters) |
+| `open-dxp web [--port N]`               | Serve the web UI (review-queue search over the KB) + JSON API          |
 | `open-dxp ask <question>`               | Cited agent answers — arrives in M2                                    |
 
 Environment: `OPEN_DXP_KB_REF` overrides the default pinned ref · `OPEN_DXP_GITHUB_TOKEN` / `GITHUB_TOKEN` authenticates KB fetches · `OPEN_DXP_KB_PATH` points at a local dxp-kb checkout instead of the cache.
+
+## Web interface
+
+```bash
+npm run build:web   # build the SPA (web/ workspace)
+npm run stage       # stage it for the CLI server
+open-dxp web        # http://localhost:8930
+```
+
+The web UI is a review queue, not a chat box: every row carries its op ID, exact version track, confidence stamp, and ringed `as_of` date; expanding a row reveals the vendor sources. Filters and query live in the URL, so any search is a permalink. Keyboard-first: `/` searches, `j`/`k` move, `Enter` expands. The JSON API: `GET /api/search?q=&platform=&version=&family=&kind=&limit=`, `GET /api/status`.
+
+For a hosted demo, build the included `Dockerfile` — it bakes a KB snapshot at image build time (needs `GITHUB_TOKEN` with read access to dxp-kb until that repo goes public).
 
 ## Why citations are the product
 
@@ -63,6 +76,7 @@ open-dxp ships no data. The KB snapshot is downloaded from [`smithdak/dxp-kb`](h
 ## Roadmap
 
 - **M1** ✅ scaffold, KB loader/validator, BM25 index, `kb update`, `search`
+- **M1.5** ✅ web interface: review-queue search UI (`open-dxp web`), JSON API, container
 - **M2** tool-using agent loop (`ask`) with citation-enforced prompts, pluggable LLM providers
 - **M3** eval harness: gold-record-derived Q&A cases, ≥90% citation fidelity before publish
 - **M4** README polish, npm publish 0.1.0

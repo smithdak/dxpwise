@@ -11,6 +11,7 @@ Usage:
   open-dxp kb status                     Show cached KB ref and record counts
   open-dxp search <query> [filters]      Keyword search over KB records (no LLM)
                                          filters: platform:<p> version:<v> family:<OP-XXX> kind:<op|work>
+  open-dxp web [--port N]                Serve the web UI + JSON API over the cached KB
   open-dxp ask <question>                Cited agent answers (arrives in M2)
 
 Environment:
@@ -113,6 +114,24 @@ async function main(): Promise<number> {
       const out = await runSearch(args.rest, { limit, json: args.flags.json === true });
       console.log(out);
       return 0;
+    }
+    case "web": {
+      const args = parseArgs(rest);
+      const port = typeof args.flags.port === "string" ? parseInt(args.flags.port, 10) : 8930;
+      const { startWebServer } = await import("./web-server.js");
+      const handle = await startWebServer({ port: Number.isNaN(port) ? 8930 : port });
+      console.log(
+        `open-dxp web · http://localhost:${handle.port}\n` +
+          `serving the KB snapshot with citations; ctrl-c to stop`
+      );
+      return new Promise<number>((resolve) => {
+        const shutdown = () => {
+          handle.close();
+          resolve(0);
+        };
+        process.on("SIGINT", shutdown);
+        process.on("SIGTERM", shutdown);
+      });
     }
     case "ask": {
       process.stderr.write(

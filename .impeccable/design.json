@@ -1,0 +1,24 @@
+{
+  "name": "open-dxp",
+  "northStar": "The Merged Review",
+  "focusRing": {
+    "queueRow": "outline: 1px solid #177245; outline-offset: -1px",
+    "default": "outline: 1px solid #177245; outline-offset: 1px",
+    "searchInput": "outline: 1px solid #177245; outline-offset: 0"
+  },
+  "selectionRing": "box-shadow: inset 0 0 0 1px #177245",
+  "hatch": {
+    "stampLow": "repeating-linear-gradient(-45deg, rgba(161,58,58,0.14) 0 1px, transparent 1px 4px)"
+  },
+  "motion": {
+    "easeOut": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "rowSettle": "220ms translateY(5px)+opacity stagger 25ms, capped 120ms, nth-child 1-5",
+    "expand": "grid-template-rows 0fr->1fr, 200ms cubic-bezier(0.16,1,0.3,1)",
+    "skeletonPulse": "opacity 1->0.45->1, 1.2s ease-in-out",
+    "reducedMotion": "all authored motion disabled; skeletons static at 0.6 opacity"
+  },
+  "selectChevron": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355635c' stroke-width='1.5'/%3E%3C/svg%3E\") no-repeat right 0.55rem center",
+  "keycap": "border: 1px solid #d9e1da; border-bottom-width: 2px; border-radius: 4px",
+  "textSelection": "background: rgba(23, 114, 69, 0.22)",
+  "scrollbar": "thumb #e3eae4, radius 5px, 2px paper border; track transparent"
+}
