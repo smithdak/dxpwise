@@ -62,6 +62,33 @@ function hitLine(record: IndexedRecord, score: number): string {
   return `${record.qualifiedId} | ${where} | confidence ${conf} | as_of ${record.asOf ?? "unknown"} | score ${score.toFixed(2)} | ${record.title ?? ""}`;
 }
 
+const TRANSITION_RE = /\b([a-z0-9]+)[\s-]+(?:to|→|->)[\s-]+([a-z0-9]+)\b/i;
+const GENERIC_TOKENS = new Set(["to", "from", "upgrade", "migration", "migrate", "moving", "move"]);
+
+function withTransitionRecords(
+  ctx: AgentContext,
+  query: string,
+  hits: { record: IndexedRecord; score: number }[],
+  limit: number
+): { record: IndexedRecord; score: number }[] {
+  const m = TRANSITION_RE.exec(query.toLowerCase());
+  if (!m) return hits;
+  const sideA = m[1];
+  const sideB = m[2];
+  if (GENERIC_TOKENS.has(sideA) || GENERIC_TOKENS.has(sideB)) return hits;
+  const pathRecords = ctx.records.filter((r) => {
+    if (!r.qualifiedId.includes("/upgrade-paths/")) return false;
+    const slug = r.qualifiedId.toLowerCase();
+    return slug.includes(sideA) && slug.includes(sideB);
+  });
+  if (pathRecords.length === 0) return hits;
+  const seen = new Set(hits.map((h) => h.record.qualifiedId));
+  const prepended = pathRecords
+    .filter((r) => !seen.has(r.qualifiedId))
+    .map((r) => ({ record: r, score: Number.MAX_SAFE_INTEGER }));
+  return [...prepended, ...hits].slice(0, Math.max(limit, prepended.length));
+}
+
 export async function executeTool(
   ctx: AgentContext,
   name: string,
@@ -79,7 +106,8 @@ export async function executeTool(
         const limitRaw = typeof input.limit === "number" ? input.limit : 8;
         const limit = Math.min(Math.max(Math.trunc(limitRaw) || 8, 1), 20);
         const hits = ctx.index.search(query, filters, limit);
-        if (hits.length === 0) {
+        const boosted = withTransitionRecords(ctx, query, hits, limit);
+        if (boosted.length === 0) {
           return {
             id: "",
             name,
@@ -89,7 +117,7 @@ export async function executeTool(
         return {
           id: "",
           name,
-          content: hits.map((h) => hitLine(h.record, h.score)).join("\n"),
+          content: boosted.map((h) => hitLine(h.record, h.score)).join("\n"),
         };
       }
       case "get_op": {

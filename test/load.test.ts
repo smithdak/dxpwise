@@ -7,8 +7,8 @@ const FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures");
 describe("loadKb", () => {
   it("loads ops and work records from the fixture tree", async () => {
     const { records, stats } = await loadKb(FIXTURE_ROOT);
-    expect(stats.files).toBe(4);
-    expect(stats.ops).toBe(3);
+    expect(stats.files).toBe(5);
+    expect(stats.ops).toBe(4);
     expect(stats.work).toBe(1);
 
     const op = records.find((r) => r.qualifiedId === "sitecore/xm-cloud/OP-MIG-004");
