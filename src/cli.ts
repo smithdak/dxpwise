@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+import { fetchKb, readCachedRef } from "./kb/fetch.js";
+import { loadKb } from "./kb/load.js";
+import { runSearch } from "./search.js";
+import { DEFAULT_KB_REF, KB_OWNER, KB_REPO, kbCacheDir } from "./config.js";
+
+const USAGE = `open-dxp — cited answers for DXP work, grounded in the ${KB_OWNER}/${KB_REPO} knowledge base
+
+Usage:
+  open-dxp kb update [--ref <tag|sha>]   Fetch/refresh the KB snapshot (pinned by default)
+  open-dxp kb status                     Show cached KB ref and record counts
+  open-dxp search <query> [filters]      Keyword search over KB records (no LLM)
+                                         filters: platform:<p> version:<v> family:<OP-XXX> kind:<op|work>
+  open-dxp ask <question>                Cited agent answers (arrives in M2)
+
+Environment:
+  OPEN_DXP_KB_REF                        Override default pinned ref
+  OPEN_DXP_GITHUB_TOKEN / GITHUB_TOKEN   Token for fetching the KB repo
+  OPEN_DXP_KB_PATH                       Use a local KB checkout instead of the cache
+`;
+
+interface ParsedArgs {
+  flags: Record<string, string | boolean>;
+  rest: string[];
+}
+
+function parseArgs(argv: string[]): ParsedArgs {
+  const flags: Record<string, string | boolean> = {};
+  const rest: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--ref" || a === "--limit") {
+      flags[a.slice(2)] = argv[++i] ?? "";
+    } else if (a === "--json") {
+      flags.json = true;
+    } else if (a.startsWith("--")) {
+      flags[a.slice(2)] = true;
+    } else {
+      rest.push(a);
+    }
+  }
+  return { flags, rest };
+}
+
+async function cmdKbStatus(): Promise<number> {
+  const ref = process.env.OPEN_DXP_KB_REF ?? (await readCachedRef());
+  const localPath = process.env.OPEN_DXP_KB_PATH;
+  const dir = localPath ?? (ref ? kbCacheDir(ref) : undefined);
+  if (!dir) {
+    console.log("No KB snapshot cached. Run: open-dxp kb update");
+    return 1;
+  }
+  const { records, stats } = await loadKb(dir);
+  console.log(
+    `${localPath ? "Local KB" : "KB ref"} ${ref ?? localPath}\n` +
+      `path: ${dir}\n` +
+      `records: ${records.length} (${stats.ops} ops, ${stats.work} work) · files scanned: ${stats.files} · skipped: ${stats.rejected.length}`,
+  );
+  for (const r of stats.rejected.slice(0, 10)) {
+    console.error(`  skipped ${r.file}: ${r.reason}`);
+  }
+  return 0;
+}
+
+async function main(): Promise<number> {
+  const [, , command, ...rest] = process.argv;
+
+  if (!command || command === "--help" || command === "-h" || command === "help") {
+    process.stdout.write(USAGE);
+    return command ? 0 : 1;
+  }
+
+  switch (command) {
+    case "kb": {
+      const sub = rest[0];
+      if (sub === "update") {
+        const args = parseArgs(rest.slice(1));
+        const refArg =
+          typeof args.flags.ref === "string" && args.flags.ref.length > 0
+            ? args.flags.ref
+            : undefined;
+        console.error(
+          `fetching ${KB_OWNER}/${KB_REPO} at ${refArg ?? process.env.OPEN_DXP_KB_REF ?? DEFAULT_KB_REF} …`,
+        );
+        const res = await fetchKb(refArg);
+        const { records, stats } = await loadKb(res.dir);
+        if (records.length === 0) {
+          throw new Error(`snapshot at ${res.dir} contains no valid records`);
+        }
+        console.log(
+          `cached ${KB_OWNER}/${KB_REPO}@${res.ref}\n` +
+            `path: ${res.dir}\n` +
+            `records: ${records.length} (${stats.ops} ops, ${stats.work} work) · files scanned: ${stats.files} · skipped: ${stats.rejected.length}`,
+        );
+        for (const r of stats.rejected.slice(0, 10)) {
+          console.error(`  skipped ${r.file}: ${r.reason}`);
+        }
+        return 0;
+      }
+      if (sub === "status") return cmdKbStatus();
+      process.stderr.write(USAGE);
+      return 1;
+    }
+    case "search": {
+      const args = parseArgs(rest);
+      if (args.rest.length === 0) {
+        process.stderr.write(
+          'usage: open-dxp search "<query>" [platform:x version:y family:OP-MIG]\n',
+        );
+        return 1;
+      }
+      const limit = typeof args.flags.limit === "string" ? parseInt(args.flags.limit, 10) : 10;
+      const out = await runSearch(args.rest, { limit, json: args.flags.json === true });
+      console.log(out);
+      return 0;
+    }
+    case "ask": {
+      process.stderr.write(
+        "`open-dxp ask` lands in M2 (tool-using agent with citation guardrails).\n" +
+          "Until then use `open-dxp search`.\n",
+      );
+      return 2;
+    }
+    default:
+      process.stderr.write(`unknown command: ${command}\n\n${USAGE}`);
+      return 1;
+  }
+}
+
+main()
+  .then((code) => process.exit(code))
+  .catch((err: Error) => {
+    console.error(`error: ${err.message}`);
+    process.exit(1);
+  });

@@ -1,0 +1,13 @@
+{
+  "engagement_type": "discovery-assessment",
+  "aliases": ["discovery", "assessment"],
+  "typical_phases": ["estate inventory", "complexity scoring", "risk register"],
+  "duration_range": { "min_weeks": 2, "max_weeks": 6 },
+  "pricing_model": "fixed fee",
+  "team_shape": "1 architect, 1 analyst",
+  "purpose": "Establish migration scope and risk before commitment.",
+  "source_urls": ["https://example.com/discovery-practice"],
+  "source_dates": ["2026-07-01"],
+  "as_of": "2026-08-24",
+  "confidence": "medium"
+}

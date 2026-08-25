@@ -1,0 +1,17 @@
+{
+  "op_id": "OP-MIG-004",
+  "platform": "sitecore",
+  "platform_version": "xm-cloud",
+  "native_term": "Item import via Sitecore CLI / Content Migration tool",
+  "summary": "Bulk content import into XM Cloud using the Sitecore CLI with the Content Migration plugin.",
+  "procedure": "1. Install Sitecore CLI. 2. Add the Sitecore.ContentMigration plugin. 3. Connect to the XM Cloud environment. 4. Run item push.",
+  "constraints": "Rate limits apply on serialized pushes.",
+  "fidelity": "exact",
+  "source_urls": [
+    "https://doc.sitecore.com/xm-cloud/93/en/sitecore-cli-commands-for-content-migration.html"
+  ],
+  "source_dates": ["2026-05-11"],
+  "as_of": "2026-08-24",
+  "confidence": "high",
+  "extracted_by": "test-fixture"
+}

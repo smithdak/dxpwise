@@ -1,0 +1,16 @@
+{
+  "op_id": "OP-CNT-002",
+  "platform": "umbraco",
+  "platform_version": "13-lts",
+  "native_term": "Block List content modeling",
+  "summary": "Modeling structured page content with Block Lists in Umbraco 13.",
+  "procedure": "1. Create an element type. 2. Add a Block List property. 3. Configure blocks.",
+  "fidelity": "exact",
+  "source_urls": [
+    "https://docs.umbraco.com/umbraco-cms/fundamentals/backoffice/property-editors/built-in-umbraco-property-editors/block-editor/block-list"
+  ],
+  "source_dates": ["2026-06-02"],
+  "as_of": "2026-08-24",
+  "confidence": "medium",
+  "extracted_by": "test-fixture"
+}

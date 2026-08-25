@@ -1,0 +1,54 @@
+{
+  "name": "open-dxp",
+  "version": "0.1.0",
+  "description": "Open-source CLI chat/agent that answers DXP questions only from cited dxp-kb records. Search today; cited agent in M2.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "open-dxp": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "lint": "eslint src test",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "dxp",
+    "sitecore",
+    "optimizely",
+    "umbraco",
+    "contentful",
+    "contentstack",
+    "migration",
+    "upgrade",
+    "cli",
+    "ai"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smithdak/open-dxp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/smithdak/open-dxp/issues"
+  },
+  "homepage": "https://github.com/smithdak/open-dxp#readme",
+  "devDependencies": {
+    "@types/node": "^26.3.0",
+    "eslint": "^10.9.1",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.6",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.68.0",
+    "vitest": "^4.1.11"
+  }
+}
