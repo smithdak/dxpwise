@@ -33,6 +33,7 @@ export interface StatusResponse {
   ops: number;
   work: number;
   agent?: { available: boolean; provider?: string; model?: string };
+  auth?: { required: boolean; authenticated: boolean };
 }
 
 export interface AskResponse {
@@ -64,15 +65,26 @@ function buildParams(f: SearchFilters, limit: number): URLSearchParams {
   return p;
 }
 
+export const UNAUTHORIZED_EVENT = "odxp:unauthorized";
+
+async function guard(res: Response, fallback: string): Promise<Response> {
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+    throw new Error("Session expired — sign in again.");
+  }
+  if (!res.ok) throw new Error(fallback);
+  return res;
+}
+
 export async function fetchSearch(f: SearchFilters, limit = 25): Promise<SearchResponse> {
   const res = await fetch(`/api/search?${buildParams(f, limit)}`);
-  if (!res.ok) throw new Error(`search failed (${res.status})`);
+  await guard(res, `search failed (${res.status})`);
   return res.json();
 }
 
 export async function fetchStatus(): Promise<StatusResponse> {
   const res = await fetch("/api/status");
-  if (!res.ok) throw new Error(`status failed (${res.status})`);
+  await guard(res, `status failed (${res.status})`);
   return res.json();
 }
 
@@ -82,7 +94,30 @@ export async function fetchAsk(q: string): Promise<AskResponse> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ q }),
   });
-  const body = await res.json().catch(() => ({ error: `request failed (${res.status})` }));
-  if (!res.ok) throw new Error((body as { error?: string }).error ?? `ask failed (${res.status})`);
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch {
+    await guard(res, `ask failed (${res.status})`);
+    throw new Error(`ask failed (${res.status})`);
+  }
+  if (!res.ok) {
+    await guard(res, (body as { error?: string }).error ?? `ask failed (${res.status})`);
+    throw new Error((body as { error?: string }).error ?? `ask failed (${res.status})`);
+  }
   return body as AskResponse;
+}
+
+export async function login(password: string): Promise<void> {
+  const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (!res.ok) throw new Error(body.error ?? `sign-in failed (${res.status})`);
+}
+
+export async function logout(): Promise<void> {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
 }

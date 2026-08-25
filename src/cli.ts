@@ -30,14 +30,16 @@ interface ParsedArgs {
 function parseArgs(argv: string[]): ParsedArgs {
   const flags: Record<string, string | boolean> = {};
   const rest: string[] = [];
+  const VALUE_FLAGS = new Set(["ref", "limit", "port", "cases", "filter", "threshold"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--ref" || a === "--limit") {
-      flags[a.slice(2)] = argv[++i] ?? "";
-    } else if (a === "--json") {
-      flags.json = true;
-    } else if (a.startsWith("--")) {
-      flags[a.slice(2)] = true;
+    if (a.startsWith("--")) {
+      const name = a.slice(2);
+      if (VALUE_FLAGS.has(name)) {
+        flags[name] = argv[++i] ?? "";
+      } else {
+        flags[name] = true;
+      }
     } else {
       rest.push(a);
     }
