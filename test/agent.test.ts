@@ -139,7 +139,7 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
     const provider = new ScriptedProvider([
       {
         stop: "end",
-        text: "No KB record covers teleportation; the nearest documented motion is package import [sitecore/xm-cloud/OP-MIG-004]. Coverage: the KB does not cover teleportation; nearest family is MIG.",
+        text: "No KB record covers teleportation; the nearest documented motion is package import [sitecore/xm-cloud/OP-MIG-004]. Coverage: not covered — the KB has no teleportation record; nearest family is MIG.",
       },
     ]);
     const agent = createAgent(ctx, provider);
@@ -147,7 +147,8 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
 
     expect(result.citations.valid.length).toBeGreaterThan(0);
     expect(result.covered).toBe(false);
-    expect(result.coverageLine).toMatch(/does not cover teleportation/);
+    expect(result.coverageDeclaration).toBe("not covered");
+    expect(result.covered).toBe(false);
   });
 
   it("keeps covered=true when citations exist and the Coverage line claims coverage", async () => {

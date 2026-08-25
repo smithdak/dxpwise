@@ -13,6 +13,8 @@ Usage:
                                          filters: platform:<p> version:<v> family:<OP-XXX> kind:<op|work>
   open-dxp web [--port N]                Serve the web UI + JSON API over the cached KB
   open-dxp ask <question>                Cited agent answers — LLM required (ANTHROPIC_API_KEY or OPENAI_API_KEY)
+  open-dxp eval [--filter id] [--limit n] [--threshold 0.9]
+                                         Run the citation-fidelity eval suite (LLM required); exits 1 below threshold
 
 Environment:
   OPEN_DXP_KB_REF                        Override default pinned ref
@@ -138,6 +140,25 @@ async function main(): Promise<number> {
         process.on("SIGINT", shutdown);
         process.on("SIGTERM", shutdown);
       });
+    }
+    case "eval": {
+      const args = parseArgs(rest);
+      const { runEvals, formatReport } = await import("./eval/runner.js");
+      const { writeFile } = await import("node:fs/promises");
+      const report = await runEvals({
+        casesPath: typeof args.flags.cases === "string" ? args.flags.cases : undefined,
+        filter: typeof args.flags.filter === "string" ? args.flags.filter : undefined,
+        limit: typeof args.flags.limit === "string" ? parseInt(args.flags.limit, 10) : undefined,
+        threshold:
+          typeof args.flags.threshold === "string" ? parseFloat(args.flags.threshold) : undefined,
+        jsonOut: typeof args.flags.json === "string" ? args.flags.json : undefined,
+      });
+      if (typeof args.flags.json === "string") {
+        await writeFile(args.flags.json, JSON.stringify(report, null, 2));
+        console.error(`wrote ${args.flags.json}`);
+      }
+      console.log(formatReport(report));
+      return report.gate === "pass" ? 0 : 1;
     }
     case "ask": {
       const args = parseArgs(rest);

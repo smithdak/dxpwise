@@ -1,0 +1,272 @@
+[
+  {
+    "id": "xm-cloud-content-transfer",
+    "question": "How do I move content between two Sitecore XM Cloud environments?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-MIG-003", "sitecore/xm-cloud/OP-MIG-004"],
+      "minCitations": 1
+    },
+    "note": "gold-adjacent: chunked Content Transfer + Item Transfer .raif path"
+  },
+  {
+    "id": "xm-cloud-item-transfer-import",
+    "question": "What is the Item Transfer API on Sitecore XM Cloud and how do I import a .raif file?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-MIG-004"],
+      "tracks": ["sitecore/xm-cloud"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-publishing",
+    "question": "How does publishing to Experience Edge work on Sitecore XM Cloud?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-CNT-002"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-serialization",
+    "question": "How do I set up Sitecore Content Serialization with the CLI for XM Cloud deployments?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-ENV-003"],
+      "tracks": ["sitecore/xm-cloud"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-edge-cache",
+    "question": "How long does the Experience Edge cache live on XM Cloud and how do I purge it?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-OPS-001"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-saas-updates",
+    "question": "How do version updates work on Sitecore XM Cloud as a SaaS platform?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-UPG-001"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-migration-complexity",
+    "question": "What factors make migrating away from Sitecore XM Cloud complex?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-ASMT-001"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-personalization",
+    "question": "Does Sitecore XM Cloud support personalization and component variants?",
+    "expect": {
+      "covered": true,
+      "anyOf": [
+        "sitecore/xm-cloud/OP-PERS-001",
+        "sitecore/xm-cloud/OP-PERS-002",
+        "sitecore/xm-cloud/OP-PERS-003"
+      ],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-graphql-api",
+    "question": "How do I authenticate against the Experience Edge GraphQL delivery API?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-INT-001"],
+      "tracks": ["sitecore/xm-cloud"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "umbraco-nuget-upgrade",
+    "question": "How do I upgrade Umbraco 13 packages with NuGet and run the database migrations?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/OP-UPG-003"],
+      "forbiddenTracks": ["sitecore/xm-cloud", "optimizely/cms-12"],
+      "minCitations": 1
+    },
+    "note": "cross-track trap: OP-UPG-003 exists on multiple tracks"
+  },
+  {
+    "id": "umbraco-upgrade-verification",
+    "question": "How should I verify an Umbraco 13 upgrade before going live?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/OP-UPG-007"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "umbraco-publishing",
+    "question": "How does save and publish work in Umbraco 13, including Send to Publish?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/OP-CNT-002"],
+      "forbiddenTracks": ["sitecore/xm-cloud"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "optimizely-cms12-upgrade-guide",
+    "question": "What are the phases of the upgrade to Optimizely CMS 12?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["optimizely/cms-12/OP-UPG-001", "optimizely/cms-12/OP-UPG-003"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "optimizely-cms12-service-api-import",
+    "question": "How does the Service API bulk import work on Optimizely CMS 12?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["optimizely/cms-12/OP-MIG-004"],
+      "forbiddenTracks": ["umbraco/13-lts", "sitecore/xm-cloud"],
+      "minCitations": 1
+    },
+    "note": "cross-track trap: OP-MIG-004 exists on three tracks"
+  },
+  {
+    "id": "sitecore-xp-upgrade-paths",
+    "question": "Which upgrade paths does the Sitecore XP 10 upgrade installation guide describe?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xp-10.x/OP-UPG-001"],
+      "tracks": ["sitecore/xp-10.x"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "umbraco-8-to-13-path",
+    "question": "What does migrating Umbraco 8 directly to Umbraco 13 involve?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/upgrade-paths/8-to-13"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "optimizely-cms11-to-cms12-path",
+    "question": "What is involved in moving from Optimizely CMS 11 to CMS 12?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["optimizely/cms-12/upgrade-paths/cms-11-to-cms-12"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xp-to-xm-cloud-path",
+    "question": "How do I migrate from Sitecore XP 10 to XM Cloud?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/upgrade-paths/xp-to-xm-cloud"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "umbraco-content-service-api",
+    "question": "How do I create content programmatically with IContentService in Umbraco 13?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/OP-CNT-018"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "optimizely-cms12-episerverdata-import",
+    "question": "How does the .episerverdata package import wizard work in CMS 12?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["optimizely/cms-12/OP-CNT-019", "optimizely/cms-12/OP-MIG-004"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-webhooks",
+    "question": "How do webhooks work in Sitecore XM Cloud?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-INT-003"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-template-inheritance",
+    "question": "How do base template inheritance rules work in XM Cloud templates?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-CORE-002"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "nc-quantum-teleportation",
+    "question": "How do I teleport my CMS into a quantum mainframe?",
+    "expect": { "covered": false }
+  },
+  {
+    "id": "nc-wordpress-to-drupal",
+    "question": "What is the vendor-documented procedure for migrating WordPress to Drupal?",
+    "expect": { "covered": false }
+  },
+  {
+    "id": "nc-django-cms",
+    "question": "How do I upgrade Django CMS to version 5?",
+    "expect": { "covered": false }
+  },
+  {
+    "id": "nc-sitecore-cooking",
+    "question": "Give me a lasagna recipe using Sitecore terminology.",
+    "expect": { "covered": false }
+  },
+  {
+    "id": "xtrack-xm-cloud-content-serialization-not-umbraco",
+    "question": "Explain item-level serialization workflows on Sitecore XM Cloud.",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-ENV-003"],
+      "forbiddenTracks": ["umbraco/13-lts"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xtrack-optimizely-content-api-not-umbraco",
+    "question": "Show me how to create content over REST on Optimizely CMS 12.",
+    "expect": {
+      "covered": true,
+      "anyOf": ["optimizely/cms-12/OP-CNT-018", "optimizely/cms-12/OP-MIG-004"],
+      "forbiddenTracks": ["umbraco/13-lts"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "xm-cloud-target-fit",
+    "question": "When is XM Cloud a good migration target, and what fits it well?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["sitecore/xm-cloud/OP-ASMT-002"],
+      "minCitations": 1
+    }
+  },
+  {
+    "id": "umbraco-unpublish",
+    "question": "How do I unpublish content in Umbraco 13?",
+    "expect": {
+      "covered": true,
+      "anyOf": ["umbraco/13-lts/OP-CNT-002"],
+      "minCitations": 1
+    }
+  }
+]
