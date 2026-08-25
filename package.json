@@ -12,11 +12,17 @@
   },
   "files": [
     "dist",
+    "web-dist",
     "README.md",
     "LICENSE"
   ],
+  "workspaces": [
+    "web"
+  ],
   "scripts": {
     "build": "tsc",
+    "build:web": "npm run build -w web",
+    "stage": "node scripts/stage-web.mjs",
     "test": "vitest run",
     "lint": "eslint src test",
     "format": "prettier --write .",

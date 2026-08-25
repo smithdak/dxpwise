@@ -1,0 +1,199 @@
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadKb } from "./kb/load.js";
+import { KbIndex } from "./kb/index.js";
+import { readCachedRef } from "./kb/fetch.js";
+import { DEFAULT_KB_REF, kbCacheDir } from "./config.js";
+
+export interface WebServerOptions {
+  port?: number;
+}
+
+interface HitJson {
+  id: string;
+  kind: "op" | "work";
+  platform?: string;
+  version?: string;
+  family?: string;
+  title?: string;
+  summary?: string;
+  confidence?: string;
+  as_of?: string;
+  source_urls: string[];
+  score: number;
+}
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".map": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+function resolveKbDir(localPath?: string, ref?: string): string {
+  return localPath ?? kbCacheDir(ref ?? DEFAULT_KB_REF);
+}
+
+async function respondJson(res: ServerResponse, status: number, body: unknown): Promise<void> {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+async function respondText(res: ServerResponse, status: number, message: string): Promise<void> {
+  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end(message);
+}
+
+async function serveStatic(
+  res: ServerResponse,
+  distDir: string,
+  urlPath: string
+): Promise<boolean> {
+  let distStat;
+  try {
+    distStat = await stat(distDir);
+    if (!distStat.isDirectory()) return false;
+  } catch {
+    return false;
+  }
+  const rel = urlPath === "/" ? "/index.html" : urlPath;
+  const filePath = path.normalize(path.join(distDir, rel));
+  if (!filePath.startsWith(distDir)) {
+    await respondText(res, 403, "forbidden");
+    return true;
+  }
+  try {
+    const data = await readFile(filePath);
+    const ext = path.extname(filePath).toLowerCase();
+    const immutable = rel.startsWith("/assets/");
+    res.writeHead(200, {
+      "Content-Type": CONTENT_TYPES[ext] ?? "application/octet-stream",
+      "Cache-Control": immutable ? "public, max-age=31536000, immutable" : "no-cache",
+      "Content-Length": data.byteLength,
+    });
+    res.end(data);
+    return true;
+  } catch {
+    if (path.extname(rel) !== "") return false;
+    try {
+      const indexData = await readFile(path.join(distDir, "index.html"));
+      res.writeHead(200, {
+        "Content-Type": CONTENT_TYPES[".html"],
+        "Cache-Control": "no-cache",
+        "Content-Length": indexData.byteLength,
+      });
+      res.end(indexData);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export async function startWebServer(opts: WebServerOptions = {}): Promise<{
+  port: number;
+  close: () => void;
+}> {
+  const localPath = process.env.OPEN_DXP_KB_PATH;
+  const ref =
+    process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
+  const dir = resolveKbDir(localPath, ref);
+  const { records, stats } = await loadKb(dir);
+  if (records.length === 0) {
+    throw new Error(`no KB records at ${dir} — run \`open-dxp kb update\` first`);
+  }
+  const index = new KbIndex(records);
+  const distDir = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+    "web-dist"
+  );
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    if (url.pathname === "/api/status") {
+      await respondJson(res, 200, { ref, ops: stats.ops, work: stats.work });
+      return;
+    }
+    if (url.pathname === "/api/search") {
+      const q = url.searchParams.get("q") ?? "";
+      const platform = url.searchParams.get("platform") ?? undefined;
+      const version = url.searchParams.get("version") ?? undefined;
+      const family = url.searchParams.get("family") ?? undefined;
+      const kindParam = url.searchParams.get("kind");
+      const kind = kindParam === "op" || kindParam === "work" ? kindParam : undefined;
+      const limitRaw = parseInt(url.searchParams.get("limit") ?? "25", 10);
+      const limit = Math.min(Math.max(Number.isNaN(limitRaw) ? 25 : limitRaw, 1), 50);
+      const hits = index
+        .search(q, { platform, version, family, kind }, limit)
+        .map<HitJson>((h) => ({
+          id: h.record.id,
+          kind: h.record.kind,
+          platform: h.record.platform,
+          version: h.record.platformVersion,
+          family: h.record.family,
+          title: h.record.title,
+          summary: h.record.summary,
+          confidence: h.record.confidence,
+          as_of: h.record.asOf,
+          source_urls: h.record.sourceUrls,
+          score: Number(h.score.toFixed(4)),
+        }));
+      await respondJson(res, 200, {
+        kb_ref: ref,
+        total_ops: stats.ops,
+        total_work: stats.work,
+        query: { q, platform, version, family, kind },
+        hits,
+      });
+      return;
+    }
+    if (url.pathname.startsWith("/api/")) {
+      await respondJson(res, 404, { error: "unknown endpoint" });
+      return;
+    }
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      await respondText(res, 405, "method not allowed");
+      return;
+    }
+    const served = await serveStatic(res, distDir, url.pathname);
+    if (!served) {
+      await respondText(
+        res,
+        404,
+        "web UI not built — run `npm run build -w web` and reinstall"
+      );
+    }
+  }
+
+  const port = opts.port ?? 8930;
+  const server = createServer((req, res) => {
+    handle(req, res).catch(() => {
+      if (!res.headersSent) void respondText(res, 500, "internal error");
+    });
+  });
+
+  return new Promise((resolve) => {
+    server.listen(port, () => {
+      const addr = server.address();
+      const boundPort = typeof addr === "object" && addr ? addr.port : port;
+      resolve({
+        port: boundPort,
+        close: () => server.close(),
+      });
+    });
+  });
+}
