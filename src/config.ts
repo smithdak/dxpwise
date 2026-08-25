@@ -27,3 +27,8 @@ export function currentPointerPath(): string {
 export function githubToken(): string | undefined {
   return process.env.OPEN_DXP_GITHUB_TOKEN ?? process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
 }
+
+export function webPassword(): string | undefined {
+  const pw = process.env.OPEN_DXP_WEB_PASSWORD;
+  return pw && pw.length > 0 ? pw : undefined;
+}

@@ -57,6 +57,8 @@ open-dxp web        # http://localhost:8930
 
 The web UI is a review queue, not a chat box: every row carries its op ID, exact version track, confidence stamp, and ringed `as_of` date; expanding a row reveals the vendor sources. Filters and query live in the URL, so any search is a permalink. Keyboard-first: `/` searches, `j`/`k` move, `Enter` expands. The JSON API: `GET /api/search?q=&platform=&version=&family=&kind=&limit=`, `GET /api/status`.
 
+`/` serves a public landing page; the queue lives at `/search` and `/ask`. Set `OPEN_DXP_WEB_PASSWORD` to gate the queue with a passphrase: feature APIs then require the HMAC-signed session cookie issued by `POST /api/auth/login` (7-day expiry, in-memory lockout after 5 failed attempts per IP). Unset, the queue is open — the intended mode for local use.
+
 For a hosted demo, build the included `Dockerfile` — it bakes a KB snapshot at image build time (needs `GITHUB_TOKEN` with read access to dxp-kb until that repo goes public).
 
 ## Ask (the agent)

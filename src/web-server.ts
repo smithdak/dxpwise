@@ -2,10 +2,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { loadKb } from "./kb/load.js";
 import { KbIndex } from "./kb/index.js";
 import { readCachedRef } from "./kb/fetch.js";
-import { DEFAULT_KB_REF, kbCacheDir } from "./config.js";
+import { DEFAULT_KB_REF, kbCacheDir, webPassword } from "./config.js";
 
 export interface WebServerOptions {
   port?: number;
@@ -54,6 +55,25 @@ const CONTENT_TYPES: Record<string, string> = {
 
 function resolveKbDir(localPath?: string, ref?: string): string {
   return localPath ?? kbCacheDir(ref ?? DEFAULT_KB_REF);
+}
+
+const SESSION_COOKIE = "odxp_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_FAILS = 5;
+
+function sha256(input: string): Buffer {
+  return createHash("sha256").update(input).digest();
+}
+
+async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Record<string, unknown>;
+  } catch {
+    throw new Error("invalid JSON body");
+  }
 }
 
 async function respondJson(res: ServerResponse, status: number, body: unknown): Promise<void> {
@@ -132,8 +152,129 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
   const agent = opts.agent;
   const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "web-dist");
 
+  const password = webPassword();
+  const sessionSecret = password ? scryptSync(password, "open-dxp-web-session-v1", 32) : undefined;
+  const loginFails = new Map<string, { count: number; windowStart: number }>();
+
+  function signSession(expiresAtMs: number): string {
+    const mac = createHmac("sha256", sessionSecret!).update(String(expiresAtMs)).digest();
+    return `${expiresAtMs}.${mac.toString("base64url")}`;
+  }
+
+  function sessionCookieValue(req: IncomingMessage): string | undefined {
+    const header = req.headers.cookie;
+    if (!header) return undefined;
+    for (const part of header.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq === -1) continue;
+      if (part.slice(0, eq).trim() === SESSION_COOKIE) return part.slice(eq + 1).trim();
+    }
+    return undefined;
+  }
+
+  function verifySession(req: IncomingMessage): boolean {
+    if (!sessionSecret) return true;
+    const token = sessionCookieValue(req);
+    if (!token) return false;
+    const dot = token.indexOf(".");
+    if (dot <= 0) return false;
+    const expStr = token.slice(0, dot);
+    const exp = Number(expStr);
+    if (!Number.isInteger(exp) || exp < Date.now()) return false;
+    let given: Buffer;
+    try {
+      given = Buffer.from(token.slice(dot + 1), "base64url");
+    } catch {
+      return false;
+    }
+    const expected = createHmac("sha256", sessionSecret).update(expStr).digest();
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  }
+
+  function loginLockedOut(ip: string): boolean {
+    const entry = loginFails.get(ip);
+    if (!entry) return false;
+    if (Date.now() - entry.windowStart > LOGIN_WINDOW_MS) {
+      loginFails.delete(ip);
+      return false;
+    }
+    return entry.count >= LOGIN_MAX_FAILS;
+  }
+
+  function recordLoginFail(ip: string): void {
+    const now = Date.now();
+    const entry = loginFails.get(ip);
+    if (!entry || now - entry.windowStart > LOGIN_WINDOW_MS) {
+      loginFails.set(ip, { count: 1, windowStart: now });
+      return;
+    }
+    entry.count += 1;
+  }
+
+  async function handleLogin(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const ip = req.socket.remoteAddress ?? "unknown";
+    if (loginLockedOut(ip)) {
+      await respondJson(res, 429, { error: "too many failed attempts — wait 10 minutes" });
+      return;
+    }
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      await respondJson(res, 400, { error: (err as Error).message });
+      return;
+    }
+    const given = typeof body.password === "string" ? body.password : "";
+    const ok =
+      given.length > 0 &&
+      timingSafeEqual(sha256(given), sha256(password!));
+    if (!ok) {
+      recordLoginFail(ip);
+      await respondJson(res, 401, { error: "incorrect passphrase" });
+      return;
+    }
+    loginFails.delete(ip);
+    const secure =
+      (req.socket as { encrypted?: boolean }).encrypted ||
+      req.headers["x-forwarded-proto"] === "https"
+        ? "; Secure"
+        : "";
+    res.setHeader(
+      "Set-Cookie",
+      `${SESSION_COOKIE}=${signSession(Date.now() + SESSION_TTL_MS)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}${secure}`,
+    );
+    await respondJson(res, 200, { ok: true });
+  }
+
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+    if (url.pathname.startsWith("/api/")) {
+      if (url.pathname === "/api/auth/login") {
+        if (req.method !== "POST") {
+          await respondJson(res, 405, { error: "POST required" });
+          return;
+        }
+        if (!sessionSecret) {
+          await respondJson(res, 400, { error: "auth not configured — OPEN_DXP_WEB_PASSWORD is unset" });
+          return;
+        }
+        await handleLogin(req, res);
+        return;
+      }
+      if (url.pathname === "/api/auth/logout") {
+        res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+        await respondJson(res, 200, { ok: true });
+        return;
+      }
+      if (
+        url.pathname !== "/api/status" &&
+        sessionSecret &&
+        !verifySession(req)
+      ) {
+        await respondJson(res, 401, { error: "unauthorized — sign in at / with the server passphrase" });
+        return;
+      }
+    }
     if (url.pathname === "/api/status") {
       await respondJson(res, 200, {
         ref,
@@ -142,6 +283,10 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
         agent: agent
           ? { available: true, provider: agent.providerName, model: agent.model }
           : { available: false },
+        auth: {
+          required: Boolean(sessionSecret),
+          authenticated: verifySession(req),
+        },
       });
       return;
     }

@@ -786,6 +786,235 @@ textarea {
   }
 }
 
+/* ---------- landing ---------- */
+
+.landing {
+  flex: 1;
+  max-width: 64rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 3rem;
+  align-items: center;
+  padding: 4.5rem 0 4rem;
+}
+
+.landing-kicker {
+  color: var(--ink-2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.6875rem;
+  margin: 0 0 1rem;
+}
+
+.landing-copy h1 {
+  font-size: 2.375rem;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin: 0 0 1.1rem;
+}
+
+.landing-sub {
+  max-width: 34rem;
+  font-size: 1.0625rem;
+  color: var(--ink-2);
+  margin: 0 0 1.75rem;
+}
+
+.landing-actions {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.landing-enter {
+  padding: 0.65rem 1.5rem;
+  font-size: 1rem;
+}
+
+.landing-github {
+  color: var(--ink-2);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.landing-github:hover {
+  color: var(--accent);
+}
+
+/* the one visual: a real citation card, not decoration */
+
+.landing-card {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-top: 2px solid var(--ink);
+  padding: 1.1rem 1.25rem 1rem;
+}
+
+.landing-card-q {
+  color: var(--ink-2);
+  margin: 0 0 0.8rem;
+}
+
+.landing-card-a {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  margin: 0 0 0.9rem;
+}
+
+.landing-card-meta {
+  list-style: none;
+  display: flex;
+  gap: 0.9rem;
+  align-items: baseline;
+  margin: 0;
+  padding: 0.6rem 0 0;
+  border-top: 1px dashed var(--hairline);
+  color: var(--ink-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-card {
+    animation: row-settle 320ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: 120ms;
+  }
+}
+
+.landing-steps {
+  border-top: 1px solid var(--hairline);
+  padding: 2.5rem 0 3rem;
+}
+
+.landing-steps h2,
+.landing-install h2 {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 500;
+  margin: 0 0 1.25rem;
+}
+
+.landing-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.landing-steps-list li {
+  padding: 0.85rem 0 0.85rem 1.1rem;
+  max-width: 46rem;
+  color: var(--ink-2);
+  font-size: 0.9375rem;
+}
+
+.landing-steps-list li + li {
+  border-top: 1px dashed var(--hairline);
+}
+
+.landing-steps-list strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step-primary {
+  border-left: 2px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink) !important;
+}
+
+.landing-install {
+  border-top: 1px solid var(--hairline);
+  padding: 2.5rem 0 4rem;
+}
+
+.landing-install-cmd {
+  display: inline-block;
+  background: var(--band);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9375rem;
+  margin: 0 0 0.75rem;
+}
+
+.landing-install-note {
+  color: var(--ink-2);
+  font-size: 0.875rem;
+  margin: 0;
+  max-width: 40rem;
+}
+
+.landing-install-note code {
+  background: var(--band);
+  border: 1px solid var(--hairline);
+  border-radius: 3px;
+  padding: 0.05rem 0.35rem;
+}
+
+@media (max-width: 880px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    padding-top: 3rem;
+  }
+  .landing-copy h1 {
+    font-size: 1.875rem;
+  }
+}
+
+/* ---------- login ---------- */
+
+.login-block {
+  margin-top: 5rem;
+}
+
+.login-form {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+.login-input {
+  flex: 1;
+}
+
+.login-error {
+  color: var(--red);
+  margin-top: 0.9rem;
+  font-size: 0.8125rem;
+}
+
+.signout {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ink-2);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  padding: 0;
+  font-size: inherit;
+}
+
+.signout:hover {
+  color: var(--ink);
+}
+
 /* ---------- footer hints ---------- */
 
 .hints {

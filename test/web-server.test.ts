@@ -24,11 +24,17 @@ describe("web server API", () => {
   it("reports status with ref and record counts", async () => {
     const res = await api("/api/status");
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { ops: number; work: number; ref: string };
+    const body = (await res.json()) as {
+      ops: number;
+      work: number;
+      ref: string;
+      auth?: { required: boolean };
+    };
     expect(body.ops).toBe(4);
     expect(body.work).toBe(1);
     expect(typeof body.ref).toBe("string");
     expect(body.ref.length).toBeGreaterThan(0);
+    expect(body.auth?.required).toBe(false);
   });
 
   it("returns cited hits for a keyword search", async () => {
@@ -145,5 +151,135 @@ describe("web server /api/ask with an injected agent", () => {
       body: JSON.stringify({}),
     });
     expect(res.status).toBe(400);
+  });
+});
+
+const TEST_PASSWORD = "correct horse battery staple 9";
+
+function cookieFrom(res: Response): string {
+  const raw = res.headers.get("set-cookie") ?? "";
+  const m = /odxp_session=([^;]+)/.exec(raw);
+  if (!m) throw new Error(`no session cookie in ${raw}`);
+  return m[1];
+}
+
+describe("web server auth (OPEN_DXP_WEB_PASSWORD set)", () => {
+  let authServer: { port: number; close: () => void };
+
+  beforeAll(async () => {
+    process.env.OPEN_DXP_KB_PATH = FIXTURE_ROOT;
+    process.env.OPEN_DXP_WEB_PASSWORD = TEST_PASSWORD;
+    authServer = await startWebServer({ port: 0 });
+  });
+
+  afterAll(() => {
+    authServer.close();
+    delete process.env.OPEN_DXP_WEB_PASSWORD;
+  });
+
+  function url(p: string): string {
+    return `http://localhost:${authServer.port}${p}`;
+  }
+
+  async function loginWith(password: string): Promise<Response> {
+    return fetch(url("/api/auth/login"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+  }
+
+  it("keeps /api/status public but reports auth state", async () => {
+    const res = await fetch(url("/api/status"));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { auth?: { required: boolean; authenticated: boolean } };
+    expect(body.auth?.required).toBe(true);
+    expect(body.auth?.authenticated).toBe(false);
+  });
+
+  it("rejects feature APIs without a session cookie", async () => {
+    const res = await fetch(url("/api/search?q=sitecore"));
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toMatch(/unauthorized/i);
+  });
+
+  it("rejects a wrong passphrase without setting a cookie", async () => {
+    const res = await loginWith("not-the-passphrase");
+    expect(res.status).toBe(401);
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("accepts the right passphrase and issues a working session", async () => {
+    const loginRes = await loginWith(TEST_PASSWORD);
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.headers.get("set-cookie")).toContain("HttpOnly");
+    const cookie = cookieFrom(loginRes);
+
+    const searchRes = await fetch(url("/api/search?q=sitecore"), {
+      headers: { cookie: `odxp_session=${cookie}` },
+    });
+    expect(searchRes.status).toBe(200);
+
+    const statusRes = await fetch(url("/api/status"), {
+      headers: { cookie: `odxp_session=${cookie}` },
+    });
+    const body = (await statusRes.json()) as { auth?: { authenticated: boolean } };
+    expect(body.auth?.authenticated).toBe(true);
+  });
+
+  it("rejects a tampered session token", async () => {
+    const loginRes = await loginWith(TEST_PASSWORD);
+    const cookie = cookieFrom(loginRes);
+    const dot = cookie.indexOf(".");
+    const tampered = `${cookie.slice(0, dot)}${"0".repeat(4)}${cookie.slice(dot + 5)}`;
+    const res = await fetch(url("/api/search?q=sitecore"), {
+      headers: { cookie: `odxp_session=${tampered}` },
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("clears the session on logout", async () => {
+    const loginRes = await loginWith(TEST_PASSWORD);
+    const cookie = cookieFrom(loginRes);
+    const outRes = await fetch(url("/api/auth/logout"), {
+      method: "POST",
+      headers: { cookie: `odxp_session=${cookie}` },
+    });
+    expect(outRes.status).toBe(200);
+    const cleared = outRes.headers.get("set-cookie") ?? "";
+    expect(cleared).toContain("Max-Age=0");
+  });
+});
+
+describe("login rate limit", () => {
+  let limitServer: { port: number; close: () => void };
+
+  beforeAll(async () => {
+    process.env.OPEN_DXP_KB_PATH = FIXTURE_ROOT;
+    process.env.OPEN_DXP_WEB_PASSWORD = TEST_PASSWORD;
+    limitServer = await startWebServer({ port: 0 });
+  });
+
+  afterAll(() => {
+    limitServer.close();
+    delete process.env.OPEN_DXP_WEB_PASSWORD;
+  });
+
+  it("locks an IP after repeated failures", async () => {
+    for (let i = 0; i < 5; i += 1) {
+      const res = await fetch(`http://localhost:${limitServer.port}/api/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ password: "wrong" }),
+      });
+      expect(res.status).toBe(401);
+    }
+    const locked = await fetch(`http://localhost:${limitServer.port}/api/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: TEST_PASSWORD }),
+    });
+    expect(locked.status).toBe(429);
   });
 });
