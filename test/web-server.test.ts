@@ -78,3 +78,72 @@ describe("web server API", () => {
     expect([404, 405]).toContain(res.status);
   });
 });
+
+describe("web server /api/ask with an injected agent", () => {
+  let askServer: { port: number; close: () => void };
+
+  beforeAll(async () => {
+    process.env.OPEN_DXP_KB_PATH = FIXTURE_ROOT;
+    askServer = await startWebServer({
+      port: 0,
+      agent: {
+        providerName: "mock",
+        model: "mock-1",
+        async ask(question: string) {
+          return {
+            question,
+            answer: "Bulk import runs via the Sitecore CLI [OP-MIG-004].",
+            citations: { cited: ["OP-MIG-004"], valid: ["OP-MIG-004"], invalid: [] },
+            sources: [
+              {
+                id: "OP-MIG-004",
+                where: "sitecore/xm-cloud",
+                confidence: "high",
+                asOf: "2026-08-24",
+                urls: ["https://doc.sitecore.com/xm-cloud/example.html"],
+              },
+            ],
+            sourcesBlock: "Sources (dxp-kb@3452acb):",
+            covered: true,
+            provider: "mock",
+            model: "mock-1",
+          };
+        },
+      },
+    });
+  });
+
+  afterAll(() => {
+    askServer.close();
+    delete process.env.OPEN_DXP_KB_PATH;
+  });
+
+  it("reports agent availability in /api/status", async () => {
+    const res = await fetch(`http://localhost:${askServer.port}/api/status`);
+    const body = (await res.json()) as { agent?: { available: boolean; provider?: string } };
+    expect(body.agent?.available).toBe(true);
+    expect(body.agent?.provider).toBe("mock");
+  });
+
+  it("answers POST /api/ask with the cited result", async () => {
+    const res = await fetch(`http://localhost:${askServer.port}/api/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ q: "How do I import content?" }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { covered: boolean; sources: unknown[]; answer: string };
+    expect(body.covered).toBe(true);
+    expect(body.sources).toHaveLength(1);
+    expect(body.answer).toContain("[OP-MIG-004]");
+  });
+
+  it("400s on a missing question", async () => {
+    const res = await fetch(`http://localhost:${askServer.port}/api/ask`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(400);
+  });
+});
