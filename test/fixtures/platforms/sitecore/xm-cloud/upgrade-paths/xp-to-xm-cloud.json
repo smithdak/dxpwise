@@ -1,0 +1,16 @@
+{
+  "op_id": "OP-UPG-001",
+  "platform": "sitecore",
+  "platform_version": "xm-cloud",
+  "native_term": "XP to XM Cloud migration path (first-class upgrade path)",
+  "summary": "Transition record for moving from Sitecore XP 10 to XM Cloud: content via Item Transfer, code via SDK retarget, identity via external providers.",
+  "procedure": "1. Inventory XP estate. 2. Transfer content. 3. Retarget code to XM Cloud SDK.",
+  "fidelity": "approximate",
+  "fidelity_note": "Transition rollup anchored to OP-UPG-*; effort factors summarized.",
+  "effort_factors": [{ "factor": "custom pipeline count", "direction": "raises effort", "evidence_url": "https://doc.sitecore.com/xm-cloud/upgrade-paths" }],
+  "source_urls": ["https://doc.sitecore.com/xm-cloud/en/xp-to-xm-cloud.html"],
+  "source_dates": ["2026-06-01"],
+  "as_of": "2026-08-24",
+  "confidence": "medium",
+  "extracted_by": "test-fixture"
+}

@@ -25,7 +25,7 @@ describe("web server API", () => {
     const res = await api("/api/status");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ops: number; work: number; ref: string };
-    expect(body.ops).toBe(3);
+    expect(body.ops).toBe(4);
     expect(body.work).toBe(1);
     expect(typeof body.ref).toBe("string");
     expect(body.ref.length).toBeGreaterThan(0);
@@ -46,7 +46,7 @@ describe("web server API", () => {
       total_ops: number;
       total_work: number;
     };
-    expect(body.total_ops).toBe(3);
+    expect(body.total_ops).toBe(4);
     expect(body.hits[0].id).toBe("OP-MIG-004");
     expect(body.hits[0].platform).toBe("sitecore");
     expect(body.hits[0].version).toBe("xm-cloud");
