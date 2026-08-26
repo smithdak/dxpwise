@@ -22,6 +22,7 @@ import {
   currentPointerPath,
   githubToken,
   kbCacheDir,
+  kbRefOverride,
 } from "../config.js";
 
 export interface FetchResult {
@@ -53,16 +54,16 @@ async function downloadTo(
 }
 
 export async function fetchKb(rawRef?: string): Promise<FetchResult> {
-  const ref = rawRef ?? process.env.OPEN_DXP_KB_REF ?? DEFAULT_KB_REF;
+  const ref = rawRef ?? kbRefOverride() ?? DEFAULT_KB_REF;
   const destDir = kbCacheDir(ref);
   const token = githubToken();
   const headers: Record<string, string> = {
-    "User-Agent": "open-dxp",
+    "User-Agent": "dxpwise",
     Accept: "application/vnd.github+json",
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const workRoot = await mkdtemp(path.join(tmpdir(), "open-dxp-kb-"));
+  const workRoot = await mkdtemp(path.join(tmpdir(), "dxpwise-kb-"));
   const tgz = path.join(workRoot, "kb.tar.gz");
   try {
     await mkdir(path.dirname(destDir), { recursive: true });

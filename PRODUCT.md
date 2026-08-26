@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-TanStack SPA (React + TanStack Router + TanStack Query, Vite build) — user-selected ("tanstack probably has everything we need"). The SPA talks to the existing zero-dependency Node API (`open-dxp web` serving `/api/search`, `/api/status` over the cached KB snapshot); one Node process serves both static build and API in deployment.
+TanStack SPA (React + TanStack Router + TanStack Query, Vite build) — user-selected ("tanstack probably has everything we need"). The SPA talks to the Node API (`dxpwise web` serving `/api/search`, `/api/status` over the cached KB snapshot); one Node process serves both static build and API in deployment.
 
 ## Users
 
@@ -16,7 +16,7 @@ Primary: agency engineers and tech leads planning or executing DXP migrations, u
 
 ## Product Purpose
 
-open-dxp answers digital-experience-platform questions using only the dxp-kb knowledge base — every claim carries its receipts: record ID (`OP-XXX-nnn`), exact version track, confidence, `as_of` date, vendor source URLs. Success: a practitioner trusts and verifies an answer faster than scattered vendor-doc searching, and can put the citation in front of a client.
+DXPwise answers digital-experience-platform questions using only the dxp-kb knowledge base — every claim carries its receipts: record ID (`OP-XXX-nnn`), exact version track, confidence, `as_of` date, vendor source URLs. Success: a practitioner trusts and verifies an answer faster than scattered vendor-doc searching, and can put the citation in front of a client.
 
 ## Positioning
 
@@ -28,15 +28,15 @@ Used in editors/terminals today; this web surface is the hosted public demo. The
 
 ## Capabilities and Constraints
 
-- v1 (this surface): keyword search with structured filters (`platform:` `version:` `family:` `kind:`), citation-forward results, honest empty states. No LLM yet.
-- Chat/agent view arrives with M2; the information architecture must reserve its place without faking it.
+- Current surface: keyword search with structured filters (`platform:` `version:` `family:` `kind:`), citation-forward results, honest empty states, and a citation-enforced Ask agent.
+- Product direction: durable accounts, saved conversations, assessments, team workspaces, and billing, with provider credentials owned by the user or team.
 - Standing rules become product features: no source, no answer; never blend versions; honest gaps stated. These bind all copy.
 - Messaging rule binding: sell agencies leverage, never displacement.
-- CLI core keeps zero runtime dependencies; the web app lives in its own workspace with its own deps.
+- Keep the citation and retrieval core dependency-light; the web app lives in its own workspace.
 
 ## Brand Commitments
 
-Name: open-dxp. Citation markers (`OP-MIG-004`) are identity-bearing and always rendered exactly. Apache-2.0. Voice: precise, calm, evidence-first; leverage-not-displacement in every line of copy.
+Name: DXPwise. Descriptor: cited intelligence for digital experience teams. Citation markers (`OP-MIG-004`) are identity-bearing and always rendered exactly. Apache-2.0. Voice: precise, calm, evidence-first; leverage-not-displacement in every line of copy.
 
 ## Evidence on Hand
 
@@ -56,4 +56,4 @@ Keyboard-first search flow; WCAG AA contrast on all text; results must remain fu
 
 ## Open Decisions
 
-Deployment target (Fly.io / Railway / other) undecided — ship a container-ready artifact; actual hosting needs the owner's platform account. Custom domain undecided. Auth: none for the demo.
+Deployment target remains undecided — ship a container-ready artifact; actual hosting needs the owner's platform account. Custom domain undecided. Authentication and durable storage are moving to Clerk plus Postgres; provider access remains BYOK-first.

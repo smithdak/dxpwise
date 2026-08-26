@@ -1,17 +1,10 @@
 import type { StatusResponse } from "../api";
 
-export function LandingPage({
-  onEnter,
-  status,
-}: {
-  onEnter: () => void;
-  status?: StatusResponse;
-}) {
+export function LandingPage({ onEnter, status }: { onEnter: () => void; status?: StatusResponse }) {
   return (
     <main className="landing">
       <section className="landing-hero">
         <div className="landing-copy">
-          <p className="landing-kicker mono">dxp knowledge base · review queue</p>
           <h1>
             Cited answers for DXP work<span className="wordmark-dot">.</span>
           </h1>
@@ -30,7 +23,7 @@ export function LandingPage({
               target="_blank"
               rel="noreferrer"
             >
-              smithdak/open-dxp
+              DXPwise source · smithdak/open-dxp (current repository)
             </a>
           </div>
         </div>
@@ -41,8 +34,7 @@ export function LandingPage({
           </figcaption>
           <p className="landing-card-a">
             Content moves by Item Transfer, code retargets to the XM Cloud SDK, identity moves to
-            external providers{" "}
-            <span className="cite-marker">sitecore/xm-cloud/OP-MIG-004</span>
+            external providers <span className="cite-marker">sitecore/xm-cloud/OP-MIG-004</span>
           </p>
           <ul className="landing-card-meta mono">
             <li>
@@ -74,10 +66,10 @@ export function LandingPage({
 
       <section className="landing-install">
         <h2 className="mono">Run it yourself</h2>
-        <p className="landing-install-cmd mono">$ npx open-dxp web</p>
+        <p className="landing-install-cmd mono">$ npx dxpwise web</p>
         <p className="landing-install-note">
-          Self-hosted, zero runtime dependencies. Set{" "}
-          <code className="mono">OPEN_DXP_WEB_PASSWORD</code> to gate this queue with a passphrase.
+          Self-hosted. Add Clerk, durable Postgres storage, and OpenRouter when you are ready for
+          accounts, saved work, and bring-your-own-provider answers.
         </p>
       </section>
     </main>

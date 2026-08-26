@@ -8,7 +8,10 @@ import { KbIndex } from "./kb/index.js";
 import { readCachedRef } from "./kb/fetch.js";
 import { DEFAULT_KB_REF, kbCacheDir, webPassword } from "./config.js";
 
-export interface WebServerOptions {
+export { startWebServer } from "./hosted-web-server.js";
+export type { WebServerOptions } from "./hosted-web-server.js";
+
+interface LegacyWebServerOptions {
   port?: number;
   agent?: {
     ask(question: string): Promise<{
@@ -137,7 +140,8 @@ async function serveStatic(
   }
 }
 
-export async function startWebServer(opts: WebServerOptions = {}): Promise<{
+/** @deprecated Transitional implementation retained for compatibility tests only. */
+export async function startLegacyWebServer(opts: LegacyWebServerOptions = {}): Promise<{
   port: number;
   close: () => void;
 }> {

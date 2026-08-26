@@ -165,7 +165,9 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
           autoFocus
         />
         <output className="hit-count mono">
-          {results.isSuccess ? `${hits.length} record${hits.length === 1 ? "" : "s"}` : ""}
+          {results.isSuccess
+            ? `${hits.length} shown · ${(results.data.total_ops + results.data.total_work).toLocaleString()} in KB`
+            : ""}
         </output>
       </form>
 
@@ -176,7 +178,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
           <div className="state-block" role="alert">
             <h2>The KB snapshot is unreachable.</h2>
             <p>
-              The server could not read a dxp-kb snapshot. Run <code>open-dxp kb update</code> and
+              The server could not read a dxp-kb snapshot. Run <code>dxpwise kb update</code> and
               reload.
             </p>
           </div>

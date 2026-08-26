@@ -214,6 +214,38 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
     expect(fedResult.content).toContain("OP-MIG-004");
   });
 
+  it("includes persisted conversation history and aggregates provider usage", async () => {
+    const ctx = await fixtureContext();
+    const provider = new ScriptedProvider([
+      {
+        stop: "end",
+        text: "Use the CLI [sitecore/xm-cloud/OP-MIG-004]. Coverage: covered.",
+        responseId: "gen_1",
+        actualModel: "mock-routed",
+        usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15, costUsd: 0.001 },
+      },
+    ]);
+    const agent = createAgent(ctx, provider);
+    const result = await agent.ask("What about media?", [
+      { role: "user", content: "How do I import content?" },
+      { role: "assistant", content: "Use the CLI." },
+    ]);
+
+    const sent = provider.calls[0].messages as Array<{ role: string; content?: string }>;
+    expect(sent.slice(0, 3)).toEqual([
+      { role: "user", content: "How do I import content?" },
+      { role: "assistant", content: "Use the CLI." },
+      { role: "user", content: "What about media?" },
+    ]);
+    expect(result.usage).toEqual({
+      inputTokens: 10,
+      outputTokens: 5,
+      totalTokens: 15,
+      costUsd: 0.001,
+    });
+    expect(result.calls[0]).toMatchObject({ responseId: "gen_1", model: "mock-routed" });
+  });
+
   it("refuses to loop forever when the provider never stops calling tools", async () => {
     const ctx = await fixtureContext();
     const alwaysTool: Provider = {

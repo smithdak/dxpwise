@@ -158,7 +158,7 @@ const TEST_PASSWORD = "correct horse battery staple 9";
 
 function cookieFrom(res: Response): string {
   const raw = res.headers.get("set-cookie") ?? "";
-  const m = /odxp_session=([^;]+)/.exec(raw);
+  const m = /dxpwise_session=([^;]+)/.exec(raw);
   if (!m) throw new Error(`no session cookie in ${raw}`);
   return m[1];
 }
@@ -217,12 +217,12 @@ describe("web server auth (OPEN_DXP_WEB_PASSWORD set)", () => {
     const cookie = cookieFrom(loginRes);
 
     const searchRes = await fetch(url("/api/search?q=sitecore"), {
-      headers: { cookie: `odxp_session=${cookie}` },
+      headers: { cookie: `dxpwise_session=${cookie}` },
     });
     expect(searchRes.status).toBe(200);
 
     const statusRes = await fetch(url("/api/status"), {
-      headers: { cookie: `odxp_session=${cookie}` },
+      headers: { cookie: `dxpwise_session=${cookie}` },
     });
     const body = (await statusRes.json()) as { auth?: { authenticated: boolean } };
     expect(body.auth?.authenticated).toBe(true);
@@ -234,7 +234,7 @@ describe("web server auth (OPEN_DXP_WEB_PASSWORD set)", () => {
     const dot = cookie.indexOf(".");
     const tampered = `${cookie.slice(0, dot)}${"0".repeat(4)}${cookie.slice(dot + 5)}`;
     const res = await fetch(url("/api/search?q=sitecore"), {
-      headers: { cookie: `odxp_session=${tampered}` },
+      headers: { cookie: `dxpwise_session=${tampered}` },
     });
     expect(res.status).toBe(401);
   });
@@ -244,7 +244,7 @@ describe("web server auth (OPEN_DXP_WEB_PASSWORD set)", () => {
     const cookie = cookieFrom(loginRes);
     const outRes = await fetch(url("/api/auth/logout"), {
       method: "POST",
-      headers: { cookie: `odxp_session=${cookie}` },
+      headers: { cookie: `dxpwise_session=${cookie}` },
     });
     expect(outRes.status).toBe(200);
     const cleared = outRes.headers.get("set-cookie") ?? "";

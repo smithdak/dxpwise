@@ -12,6 +12,14 @@ interface OpenAIToolCall {
 }
 
 interface OpenAIResponse {
+  id?: string;
+  model?: string;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+    cost?: number;
+  };
   choices?: Array<{
     message?: {
       content?: string | null;
@@ -61,12 +69,12 @@ export function fromOpenAITools(tools: ToolSpec[]): unknown[] {
 }
 
 export class OpenAICompatibleProvider implements Provider {
-  readonly name = "openai";
   readonly baseUrl: string;
   constructor(
     readonly model: string,
     private apiKey: string,
     baseUrl: string = resolveOpenAIBase(),
+    readonly name: string = "openai",
   ) {
     this.baseUrl = resolveOpenAIBase(baseUrl);
   }
@@ -78,7 +86,9 @@ export class OpenAICompatibleProvider implements Provider {
   }): Promise<ProviderTurn> {
     const body = {
       model: this.model,
-      max_tokens: MAX_TOKENS,
+      ...(this.name === "openai"
+        ? { max_completion_tokens: MAX_TOKENS }
+        : { max_tokens: MAX_TOKENS }),
       messages: toOpenAIMessages(params.system, params.messages),
       tools: fromOpenAITools(params.tools),
     };
@@ -119,6 +129,16 @@ export class OpenAICompatibleProvider implements Provider {
       text: text || undefined,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
       stop: toolCalls.length > 0 ? "tool_use" : "end",
+      responseId: data.id,
+      actualModel: data.model,
+      usage: data.usage
+        ? {
+            inputTokens: data.usage.prompt_tokens,
+            outputTokens: data.usage.completion_tokens,
+            totalTokens: data.usage.total_tokens,
+            costUsd: data.usage.cost,
+          }
+        : undefined,
     };
   }
 }

@@ -47,6 +47,9 @@ describe("anthropic provider", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          id: "msg_123",
+          model: "claude-routed",
+          usage: { input_tokens: 12, output_tokens: 7 },
           content: [
             { type: "text", text: "Answer [OP-MIG-004]." },
             { type: "tool_use", id: "t9", name: "get_op", input: { id: "OP-MIG-004" } },
@@ -71,6 +74,9 @@ describe("anthropic provider", () => {
     expect(turn.stop).toBe("tool_use");
     expect(turn.text).toBe("Answer [OP-MIG-004].");
     expect(turn.toolCalls?.[0]).toMatchObject({ id: "t9", name: "get_op" });
+    expect(turn.responseId).toBe("msg_123");
+    expect(turn.actualModel).toBe("claude-routed");
+    expect(turn.usage).toEqual({ inputTokens: 12, outputTokens: 7, totalTokens: 19 });
   });
 
   it("raises a provider error on non-2xx", async () => {
@@ -100,6 +106,9 @@ describe("openai-compatible provider", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          id: "gen_123",
+          model: "openai/routed-model",
+          usage: { prompt_tokens: 21, completion_tokens: 8, total_tokens: 29, cost: 0.002 },
           choices: [
             {
               message: {
@@ -128,6 +137,8 @@ describe("openai-compatible provider", () => {
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer sk-123");
     const body = JSON.parse(init.body as string);
     expect(body.messages[0]).toMatchObject({ role: "system", content: "sys" });
+    expect(body.max_completion_tokens).toBe(4096);
+    expect(body.max_tokens).toBeUndefined();
     expect(body.tools[0].type).toBe("function");
     const toolMsg = body.messages.filter((m: { role: string }) => m.role === "tool");
     expect(toolMsg[0]).toMatchObject({ tool_call_id: "t1", content: "results here" });
@@ -138,6 +149,34 @@ describe("openai-compatible provider", () => {
       name: "search_ops",
       input: { query: "x" },
     });
+    expect(turn.responseId).toBe("gen_123");
+    expect(turn.actualModel).toBe("openai/routed-model");
+    expect(turn.usage).toEqual({
+      inputTokens: 21,
+      outputTokens: 8,
+      totalTokens: 29,
+      costUsd: 0.002,
+    });
+  });
+
+  it("keeps the OpenRouter-compatible token parameter for routed models", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: "done" }, finish_reason: "stop" }] }),
+        { status: 200 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new OpenAICompatibleProvider(
+      "openrouter/auto",
+      "sk-or",
+      "https://openrouter.ai/api/v1",
+      "openrouter",
+    );
+    await provider.complete({ system: "sys", messages: [], tools });
+    const body = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string);
+    expect(body.max_tokens).toBe(4096);
+    expect(body.max_completion_tokens).toBeUndefined();
   });
 
   it("keeps system as a message, not a top-level field", () => {

@@ -1,7 +1,13 @@
 import { loadKb } from "./kb/load.js";
 import { KbIndex, SearchFilters } from "./kb/index.js";
 import { readCachedRef } from "./kb/fetch.js";
-import { DEFAULT_KB_REF, kbCacheDir, sanitizeRef } from "./config.js";
+import {
+  DEFAULT_KB_REF,
+  kbCacheDir,
+  kbPathOverride,
+  kbRefOverride,
+  sanitizeRef,
+} from "./config.js";
 
 export interface ParsedQuery {
   filters: SearchFilters;
@@ -42,12 +48,12 @@ export async function runSearch(
   queryParts: string[],
   opts: { limit?: number; json?: boolean },
 ): Promise<string> {
-  const localPath = process.env.OPEN_DXP_KB_PATH;
-  const ref = process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
+  const localPath = kbPathOverride();
+  const ref = kbRefOverride() ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
   const dir = localPath ?? kbCacheDir(ref);
   const { records, stats } = await loadKb(dir);
   if (records.length === 0) {
-    throw new Error(`no KB records found at ${dir} — run \`open-dxp kb update\` first`);
+    throw new Error(`no KB records found at ${dir} — run \`dxpwise kb update\` first`);
   }
   const index = new KbIndex(records);
   const parsed = parseQuery(queryParts);
@@ -81,7 +87,7 @@ export async function runSearch(
 
   const lines: string[] = [];
   lines.push(
-    `open-dxp · KB ref ${sanitizeRef(ref)} · ${stats.ops} ops + ${stats.work} work records (${stats.rejected.length} skipped)`,
+    `DXPwise · KB ref ${sanitizeRef(ref)} · ${stats.ops} ops + ${stats.work} work records (${stats.rejected.length} skipped)`,
   );
   if (hits.length === 0) {
     lines.push(`No records match ${parsed.text ? `"${parsed.text}"` : "the given filters"}.`);

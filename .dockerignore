@@ -1,0 +1,15 @@
+.git
+node_modules
+dist
+web/dist
+web-dist
+*.tgz
+
+# Local configuration and secrets never enter the Docker build context.
+.env
+.env.*
+web/.env
+web/.env.*
+
+.impeccable
+.opencode

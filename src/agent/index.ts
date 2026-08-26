@@ -4,7 +4,7 @@ import { readCachedRef } from "../kb/fetch.js";
 import { DEFAULT_KB_REF, kbCacheDir } from "../config.js";
 import { AnthropicProvider } from "./providers/anthropic.js";
 import { OpenAICompatibleProvider, resolveOpenAIBase } from "./providers/openai.js";
-import type { Provider } from "./types.js";
+import type { ChatMessage, Provider, ProviderCallSummary, ProviderUsage } from "./types.js";
 import { executeTool, toolSpecs, type AgentContext } from "./tools.js";
 import { systemPrompt } from "./prompt.js";
 import { runAgentLoop } from "./loop.js";
@@ -29,6 +29,8 @@ export interface AskResult {
   model: string;
   rounds: number;
   toolCallsMade: number;
+  usage: ProviderUsage;
+  calls: ProviderCallSummary[];
 }
 
 const DECLARATION_RE = /^coverage\s*:\s*(not\s+covered|covered)\b/i;
@@ -45,7 +47,10 @@ export function extractCoverage(answer: string): {
 }
 
 export interface Agent {
-  ask(question: string): Promise<AskResult>;
+  ask(
+    question: string,
+    history?: Array<Pick<ChatMessage, "role" | "content">>,
+  ): Promise<AskResult>;
   providerName: string;
   model: string;
 }
@@ -56,15 +61,23 @@ export function createAgent(ctx: AgentContext, provider: Provider): Agent {
   return {
     providerName: provider.name,
     model: provider.model,
-  async ask(question: string): Promise<AskResult> {
+  async ask(
+    question: string,
+    history?: Array<Pick<ChatMessage, "role" | "content">>,
+  ): Promise<AskResult> {
     const loop = await runAgentLoop({
       provider,
       system,
       question,
       tools: specs,
       execute: (name, input) => executeTool(ctx, name, input),
+      history,
     });
     let finalLoop = loop;
+    let totalRounds = loop.rounds;
+    let totalToolCalls = loop.toolCallsMade;
+    const calls = [...loop.calls];
+    const usage: ProviderUsage = { ...loop.usage };
     let citations = verifyCitations(loop.answer, ctx.records);
     if (
       extractCoverage(loop.answer).declaration === "covered" &&
@@ -79,7 +92,15 @@ export function createAgent(ctx: AgentContext, provider: Provider): Agent {
         tools: specs,
         execute: (name, input) => executeTool(ctx, name, input),
         maxRounds: 3,
+        history,
       });
+      totalRounds += retry.rounds;
+      totalToolCalls += retry.toolCallsMade;
+      calls.push(...retry.calls.map((call) => ({ ...call, ordinal: calls.length + call.ordinal })));
+      usage.inputTokens = (usage.inputTokens ?? 0) + (retry.usage.inputTokens ?? 0);
+      usage.outputTokens = (usage.outputTokens ?? 0) + (retry.usage.outputTokens ?? 0);
+      usage.totalTokens = (usage.totalTokens ?? 0) + (retry.usage.totalTokens ?? 0);
+      usage.costUsd = (usage.costUsd ?? 0) + (retry.usage.costUsd ?? 0);
       const retryCitations = verifyCitations(retry.answer, ctx.records);
       if (retryCitations.valid.length > 0) {
         finalLoop = retry;
@@ -103,19 +124,27 @@ export function createAgent(ctx: AgentContext, provider: Provider): Agent {
       covered,
       provider: provider.name,
       model: provider.model,
-      rounds: loop.rounds + Math.max(finalLoop.rounds - loop.rounds, 0),
-      toolCallsMade: loop.toolCallsMade + Math.max(finalLoop.toolCallsMade - loop.toolCallsMade, 0),
+      rounds: totalRounds,
+      toolCallsMade: totalToolCalls,
+      usage,
+      calls,
     };
   },
   };
 }
 
 export function resolveProviderFromEnv(): Provider | undefined {
-  const model = process.env.OPEN_DXP_MODEL;
-  const providerName = process.env.OPEN_DXP_PROVIDER;
-  const anthropicKey = process.env.OPEN_DXP_ANTHROPIC_API_KEY ?? process.env.ANTHROPIC_API_KEY;
-  const openaiKey = process.env.OPEN_DXP_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
-  const baseUrl = process.env.OPEN_DXP_BASE_URL;
+  const model = process.env.DXPWISE_MODEL ?? process.env.OPEN_DXP_MODEL;
+  const providerName = process.env.DXPWISE_PROVIDER ?? process.env.OPEN_DXP_PROVIDER;
+  const anthropicKey =
+    process.env.DXPWISE_ANTHROPIC_API_KEY ??
+    process.env.OPEN_DXP_ANTHROPIC_API_KEY ??
+    process.env.ANTHROPIC_API_KEY;
+  const openaiKey =
+    process.env.DXPWISE_OPENAI_API_KEY ??
+    process.env.OPEN_DXP_OPENAI_API_KEY ??
+    process.env.OPENAI_API_KEY;
+  const baseUrl = process.env.DXPWISE_BASE_URL ?? process.env.OPEN_DXP_BASE_URL;
 
   if (providerName === "anthropic" && anthropicKey) {
     return new AnthropicProvider(model ?? "claude-sonnet-4-5", anthropicKey);
@@ -137,10 +166,10 @@ export function resolveProviderFromEnv(): Provider | undefined {
     return new OpenAICompatibleProvider(model ?? "gpt-4o", openaiKey, resolveOpenAIBase(baseUrl));
   }
   if (providerName === "anthropic" && !anthropicKey) {
-    throw new Error("OPEN_DXP_PROVIDER=anthropic but no ANTHROPIC_API_KEY set");
+    throw new Error("DXPWISE_PROVIDER=anthropic but no ANTHROPIC_API_KEY set");
   }
   if (providerName === "openai" && !openaiKey && !baseUrl) {
-    throw new Error("OPEN_DXP_PROVIDER=openai but no OPENAI_API_KEY set");
+    throw new Error("DXPWISE_PROVIDER=openai but no OPENAI_API_KEY set");
   }
   return undefined;
 }
@@ -153,11 +182,14 @@ export interface AgentAvailability {
 }
 export async function loadAgentContext(): Promise<AgentContext> {
   const ref =
-    process.env.OPEN_DXP_KB_REF ?? (await readCachedRef()) ?? DEFAULT_KB_REF;
-  const dir = process.env.OPEN_DXP_KB_PATH ?? kbCacheDir(ref);
+    process.env.DXPWISE_KB_REF ??
+    process.env.OPEN_DXP_KB_REF ??
+    (await readCachedRef()) ??
+    DEFAULT_KB_REF;
+  const dir = process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH ?? kbCacheDir(ref);
   const { records } = await loadKb(dir);
   if (records.length === 0) {
-    throw new Error("no KB records — run `open-dxp kb update` first");
+    throw new Error("no KB records — run `dxpwise kb update` first");
   }
   const index = new KbIndex(records);
   return { index, records, kbRef: ref, kbRoot: dir };
@@ -172,7 +204,7 @@ export async function createAgentFromEnv(): Promise<
       return {
         available: false,
         reason:
-          "no LLM provider configured — set ANTHROPIC_API_KEY or OPENAI_API_KEY (or OPEN_DXP_BASE_URL + OPEN_DXP_OPENAI_API_KEY)",
+          "no LLM provider configured — set ANTHROPIC_API_KEY or OPENAI_API_KEY (or DXPWISE_BASE_URL + DXPWISE_OPENAI_API_KEY)",
       };
     }
     const ctx = await loadAgentContext();

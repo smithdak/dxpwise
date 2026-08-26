@@ -1,17 +1,19 @@
 {
-  "name": "open-dxp",
+  "name": "dxpwise",
   "version": "0.1.0",
-  "description": "Open-source CLI chat/agent that answers DXP questions only from cited dxp-kb records. Search today; cited agent in M2.",
+  "description": "Cited intelligence for digital experience teams, grounded in version-pinned dxp-kb records.",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {
     "node": ">=20"
   },
   "bin": {
-    "open-dxp": "dist/cli.js"
+    "dxpwise": "dist/cli.js"
   },
   "files": [
     "dist",
+    "drizzle",
+    "evals",
     "web-dist",
     "README.md",
     "LICENSE"
@@ -22,10 +24,20 @@
   "scripts": {
     "build": "tsc",
     "build:web": "npm run build -w web",
+    "db:check": "drizzle-kit check",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:migrate:local": "node --env-file=.env.local scripts/migrate.mjs",
     "stage": "node scripts/stage-web.mjs",
     "test": "vitest run",
+    "pretest:e2e": "npm run build",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
     "lint": "eslint src test",
     "format": "prettier --write .",
+    "prepack": "npm run build && npm run build:web && npm run stage",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
@@ -49,12 +61,22 @@
   },
   "homepage": "https://github.com/smithdak/open-dxp#readme",
   "devDependencies": {
+    "@playwright/test": "1.62.1",
     "@types/node": "^26.3.0",
+    "@types/ws": "^8.18.1",
+    "drizzle-kit": "^0.31.10",
     "eslint": "^10.9.1",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.6",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.68.0",
     "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@clerk/backend": "^3.16.12",
+    "@neondatabase/serverless": "^1.1.0",
+    "drizzle-orm": "^0.45.2",
+    "stripe": "^22.5.0",
+    "ws": "^8.21.3"
   }
 }

@@ -15,6 +15,12 @@ interface AnthropicContentBlock {
 }
 
 interface AnthropicResponse {
+  id?: string;
+  model?: string;
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+  };
   content?: AnthropicContentBlock[];
   stop_reason?: string;
   error?: { message?: string };
@@ -106,6 +112,15 @@ export class AnthropicProvider implements Provider {
       text: text || undefined,
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
       stop: data.stop_reason === "tool_use" ? "tool_use" : "end",
+      responseId: data.id,
+      actualModel: data.model,
+      usage: data.usage
+        ? {
+            inputTokens: data.usage.input_tokens,
+            outputTokens: data.usage.output_tokens,
+            totalTokens: (data.usage.input_tokens ?? 0) + (data.usage.output_tokens ?? 0),
+          }
+        : undefined,
     };
   }
 }

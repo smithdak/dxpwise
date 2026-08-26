@@ -1,5 +1,5 @@
 ---
-name: open-dxp
+name: DXPwise
 description: Cited answers for DXP work — a review-queue interface where every record lands with its receipts.
 colors:
   paper: "#fafbf9"
@@ -7,6 +7,7 @@ colors:
   band: "#eef2ee"
   band-deep: "#e3eae4"
   hairline: "#d9e1da"
+  control-border: "#7d8b83"
   ink: "#1c2321"
   ink-muted: "#55635c"
   verification-green: "#177245"
@@ -91,13 +92,13 @@ components:
     padding: "0.32rem 0.85rem"
 ---
 
-# Design System: open-dxp
+# Design System: DXPwise
 
 ## Overview
 
 **Creative North Star: "The Merged Review"**
 
-open-dxp's web surface is a code-review queue for knowledge: every answer lands like a reviewed changeset, with its receipts in the gutter — record ID, exact version track, confidence grade, and `as_of` date on identical columns, every time. The aesthetic philosophy is precise and calm: flat hairline-ruled rows on green-tinted review paper, one accent reserved for what is verified, and zero decoration that does not encode state. The visual anti-reference is the generic AI-search dashboard — centered logo, rounded hero input, feature cards; none of that grammar appears here.
+DXPwise's web surface is a code-review queue for knowledge: every answer lands like a reviewed changeset, with its receipts in the gutter — record ID, exact version track, confidence grade, and `as_of` date on identical columns, every time. The aesthetic philosophy is precise and calm: flat hairline-ruled rows on green-tinted review paper, one accent reserved for what is verified, and zero decoration that does not encode state. The visual anti-reference is the generic AI-search dashboard — centered logo, rounded hero input, feature cards; none of that grammar appears here.
 
 **Key Characteristics:**
 
@@ -126,6 +127,7 @@ A restrained paper-and-ink palette where a single verification green carries all
 - **Band** (#eef2ee): query bar, hover rows, skeleton.
 - **Band Deep** (#e3eae4): scrollbar thumb, skeleton fill.
 - **Hairline** (#d9e1da): all rules and chip borders.
+- **Control Border** (#7d8b83): form fields and actionable secondary controls; strong enough to identify a control boundary on paper.
 - **Ink** (#1c2321): primary text, green-gray tinted, never pure black.
 - **Ink Muted** (#55635c): secondary text tinted from the ink hue — gray is never used raw.
 
@@ -180,6 +182,15 @@ Small radii, hairline borders: 3px for chips and stamps, 4px for inputs and sele
 - **Empty state**: centered statement that coverage is honest, plus example-query pill chips.
 - **Skeletons**: band-deep blocks pulsing 1.2s, shaped exactly like the row grid.
 - **Keyboard**: `/` focuses search, `j`/`k` traverse rows, `Enter` toggles, `Esc` collapses; hints rendered in a kbd vocabulary (1px hairline, 2px bottom edge).
+
+## Authenticated Surfaces
+
+- **Clerk** inherits the paper, ink, Overpass, 4px control radius, verification-green action, and flat hairline vocabulary. Clerk cards never introduce shadows.
+- **Buttons** use one hierarchy: green primary only for an available action, strong neutral borders for secondary actions, and red only for destructive actions. Disabled primary actions return to a neutral band.
+- **Provider readiness** stays visible in Ask and Settings. Connected is verification green; unavailable and setup-required states remain neutral and name the administrator recovery path.
+- **Chat state** uses tonal bands and hairlines. Active threads use the same 1px inset selection ring as expanded search rows, never a side stripe.
+- **Touch controls** reach a 44px minimum target at phone widths. Form fields use the stronger control-border token, while non-interactive dividers keep the quieter hairline.
+- **Focus** uses a 2px verification-green outline so keyboard location remains visible against both paper and band surfaces.
 
 ## Do's and Don'ts
 

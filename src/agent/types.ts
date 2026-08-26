@@ -21,6 +21,23 @@ export interface ProviderTurn {
   text?: string;
   toolCalls?: ToolCallRequest[];
   stop: "end" | "tool_use";
+  responseId?: string;
+  actualModel?: string;
+  usage?: ProviderUsage;
+}
+
+export interface ProviderUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  costUsd?: number;
+}
+
+export interface ProviderCallSummary {
+  ordinal: number;
+  responseId?: string;
+  model: string;
+  usage?: ProviderUsage;
 }
 
 export interface ChatMessage {

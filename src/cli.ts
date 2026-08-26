@@ -2,24 +2,33 @@
 import { fetchKb, readCachedRef } from "./kb/fetch.js";
 import { loadKb } from "./kb/load.js";
 import { runSearch } from "./search.js";
-import { DEFAULT_KB_REF, KB_OWNER, KB_REPO, kbCacheDir } from "./config.js";
+import {
+  DEFAULT_KB_REF,
+  KB_OWNER,
+  KB_REPO,
+  kbCacheDir,
+  kbPathOverride,
+  kbRefOverride,
+} from "./config.js";
 
-const USAGE = `open-dxp — cited answers for DXP work, grounded in the ${KB_OWNER}/${KB_REPO} knowledge base
+const USAGE = `DXPwise — cited intelligence for digital experience teams, grounded in the ${KB_OWNER}/${KB_REPO} knowledge base
 
 Usage:
-  open-dxp kb update [--ref <tag|sha>]   Fetch/refresh the KB snapshot (pinned by default)
-  open-dxp kb status                     Show cached KB ref and record counts
-  open-dxp search <query> [filters]      Keyword search over KB records (no LLM)
+  dxpwise kb update [--ref <tag|sha>]   Fetch/refresh the KB snapshot (pinned by default)
+  dxpwise kb status                     Show cached KB ref and record counts
+  dxpwise search <query> [filters]      Keyword search over KB records (no LLM)
                                          filters: platform:<p> version:<v> family:<OP-XXX> kind:<op|work>
-  open-dxp web [--port N]                Serve the web UI + JSON API over the cached KB
-  open-dxp ask <question>                Cited agent answers — LLM required (ANTHROPIC_API_KEY or OPENAI_API_KEY)
-  open-dxp eval [--filter id] [--limit n] [--threshold 0.9]
+  dxpwise web [--port N] [--host HOST]  Serve the web UI + JSON API over the cached KB
+  dxpwise ask <question>                Cited agent answers — LLM required (ANTHROPIC_API_KEY or OPENAI_API_KEY)
+  dxpwise eval [--filter id] [--limit n] [--threshold 0.9]
                                          Run the citation-fidelity eval suite (LLM required); exits 1 below threshold
 
 Environment:
-  OPEN_DXP_KB_REF                        Override default pinned ref
-  OPEN_DXP_GITHUB_TOKEN / GITHUB_TOKEN   Token for fetching the KB repo
-  OPEN_DXP_KB_PATH                       Use a local KB checkout instead of the cache
+  DXPWISE_KB_REF                        Override default pinned ref
+  DXPWISE_GITHUB_TOKEN / GITHUB_TOKEN   Token for fetching the KB repo
+  DXPWISE_KB_PATH                       Use a local KB checkout instead of the cache
+
+Legacy OPEN_DXP_* environment names remain accepted during the rename transition.
 `;
 
 interface ParsedArgs {
@@ -30,7 +39,7 @@ interface ParsedArgs {
 function parseArgs(argv: string[]): ParsedArgs {
   const flags: Record<string, string | boolean> = {};
   const rest: string[] = [];
-  const VALUE_FLAGS = new Set(["ref", "limit", "port", "cases", "filter", "threshold"]);
+  const VALUE_FLAGS = new Set(["ref", "limit", "port", "host", "cases", "filter", "threshold"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith("--")) {
@@ -48,11 +57,11 @@ function parseArgs(argv: string[]): ParsedArgs {
 }
 
 async function cmdKbStatus(): Promise<number> {
-  const ref = process.env.OPEN_DXP_KB_REF ?? (await readCachedRef());
-  const localPath = process.env.OPEN_DXP_KB_PATH;
+  const ref = kbRefOverride() ?? (await readCachedRef());
+  const localPath = kbPathOverride();
   const dir = localPath ?? (ref ? kbCacheDir(ref) : undefined);
   if (!dir) {
-    console.log("No KB snapshot cached. Run: open-dxp kb update");
+    console.log("No KB snapshot cached. Run: dxpwise kb update");
     return 1;
   }
   const { records, stats } = await loadKb(dir);
@@ -85,7 +94,7 @@ async function main(): Promise<number> {
             ? args.flags.ref
             : undefined;
         console.error(
-          `fetching ${KB_OWNER}/${KB_REPO} at ${refArg ?? process.env.OPEN_DXP_KB_REF ?? DEFAULT_KB_REF} …`,
+          `fetching ${KB_OWNER}/${KB_REPO} at ${refArg ?? kbRefOverride() ?? DEFAULT_KB_REF} …`,
         );
         const res = await fetchKb(refArg);
         const { records, stats } = await loadKb(res.dir);
@@ -110,7 +119,7 @@ async function main(): Promise<number> {
       const args = parseArgs(rest);
       if (args.rest.length === 0) {
         process.stderr.write(
-          'usage: open-dxp search "<query>" [platform:x version:y family:OP-MIG]\n',
+          'usage: dxpwise search "<query>" [platform:x version:y family:OP-MIG]\n',
         );
         return 1;
       }
@@ -122,13 +131,18 @@ async function main(): Promise<number> {
     case "web": {
       const args = parseArgs(rest);
       const port = typeof args.flags.port === "string" ? parseInt(args.flags.port, 10) : 8930;
+      const host = typeof args.flags.host === "string" ? args.flags.host : undefined;
       const { startWebServer } = await import("./web-server.js");
       const { createAgentFromEnv } = await import("./agent/index.js");
       const availability = await createAgentFromEnv();
       const agent = availability.available ? availability.agent : undefined;
-      const handle = await startWebServer({ port: Number.isNaN(port) ? 8930 : port, agent });
+      const handle = await startWebServer({
+        port: Number.isNaN(port) ? 8930 : port,
+        host,
+        agent,
+      });
       console.log(
-        `open-dxp web · http://localhost:${handle.port}\n` +
+        `DXPwise web · http://localhost:${handle.port}\n` +
           (agent
             ? `agent: ${agent.providerName}/${agent.model} — the Ask tab is live\n`
             : `agent: not configured (set ANTHROPIC_API_KEY or OPENAI_API_KEY to enable Ask)\n`) +
@@ -166,7 +180,7 @@ async function main(): Promise<number> {
       const args = parseArgs(rest);
       const question = args.rest.join(" ").trim();
       if (!question) {
-        process.stderr.write('usage: open-dxp ask "<question>"\n');
+        process.stderr.write('usage: dxpwise ask "<question>"\n');
         return 1;
       }
       const { createAgentFromEnv } = await import("./agent/index.js");

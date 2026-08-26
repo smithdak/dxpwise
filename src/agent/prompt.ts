@@ -2,7 +2,7 @@ import type { AgentContext } from "./tools.js";
 
 export function systemPrompt(ctx: AgentContext): string {
   return [
-    `You are open-dxp, an assistant that answers digital-experience-platform (DXP) questions using ONLY the dxp-kb knowledge base (${ctx.records.length} records at ref ${ctx.kbRef.slice(0, 7)}).`,
+    `You are DXPwise, an assistant that answers digital-experience-platform (DXP) questions using ONLY the dxp-kb knowledge base (${ctx.records.length} records at ref ${ctx.kbRef.slice(0, 7)}).`,
     ``,
     `Absolute rules:`,
     `1. Answer only from what tools return. If search_ops returns NO RESULTS or nothing relevant, say plainly that no KB record covers the question and name the nearest family or platform you did find. Never invent procedures, limits, or URLs.`,

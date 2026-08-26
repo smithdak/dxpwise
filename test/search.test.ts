@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseQuery, runSearch } from "../src/search.js";
-import { sanitizeRef } from "../src/config.js";
+import { cacheRoot, sanitizeRef } from "../src/config.js";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -38,6 +38,25 @@ describe("sanitizeRef", () => {
   it("keeps safe characters and replaces slashes", () => {
     expect(sanitizeRef("v0.2")).toBe("v0.2");
     expect(sanitizeRef("refs/heads/main")).toBe("refs-heads-main");
+  });
+});
+
+describe("cacheRoot", () => {
+  it("uses the legacy cache until a DXPwise cache exists", async () => {
+    const saved = process.env.XDG_CACHE_HOME;
+    const base = await mkdtemp(path.join(tmpdir(), "dxpwise-cache-test-"));
+    const legacy = path.join(base, "open-dxp");
+    const current = path.join(base, "dxpwise");
+    await mkdir(legacy);
+    process.env.XDG_CACHE_HOME = base;
+    try {
+      expect(cacheRoot()).toBe(legacy);
+      await mkdir(current);
+      expect(cacheRoot()).toBe(current);
+    } finally {
+      if (saved === undefined) delete process.env.XDG_CACHE_HOME;
+      else process.env.XDG_CACHE_HOME = saved;
+    }
   });
 });
 
