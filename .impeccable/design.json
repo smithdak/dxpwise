@@ -1,11 +1,12 @@
 {
-  "name": "open-dxp",
+  "name": "DXPwise",
   "northStar": "The Merged Review",
   "focusRing": {
-    "queueRow": "outline: 1px solid #177245; outline-offset: -1px",
-    "default": "outline: 1px solid #177245; outline-offset: 1px",
-    "searchInput": "outline: 1px solid #177245; outline-offset: 0"
+    "queueRow": "outline: 2px solid #177245; outline-offset: -2px",
+    "default": "outline: 2px solid #177245; outline-offset: 2px",
+    "searchInput": "outline: 2px solid #177245; outline-offset: 1px"
   },
+  "controlBorder": "#7d8b83",
   "selectionRing": "box-shadow: inset 0 0 0 1px #177245",
   "hatch": {
     "stampLow": "repeating-linear-gradient(-45deg, rgba(161,58,58,0.14) 0 1px, transparent 1px 4px)"
