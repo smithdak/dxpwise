@@ -8,8 +8,8 @@ import { KbIndex } from "./kb/index.js";
 import { readCachedRef } from "./kb/fetch.js";
 import { DEFAULT_KB_REF, kbCacheDir, webPassword } from "./config.js";
 
-export { startWebServer } from "./hosted-web-server.js";
-export type { WebServerOptions } from "./hosted-web-server.js";
+export { createWebRequestHandler, startWebServer } from "./hosted-web-server.js";
+export type { WebRequestHandler, WebServerOptions } from "./hosted-web-server.js";
 
 interface LegacyWebServerOptions {
   port?: number;
@@ -371,7 +371,7 @@ export async function startLegacyWebServer(opts: LegacyWebServerOptions = {}): P
     }
     const served = await serveStatic(res, distDir, url.pathname);
     if (!served) {
-      await respondText(res, 404, "web UI not built — run `npm run build -w web` and reinstall");
+      await respondText(res, 404, "web UI not built — run `pnpm run build:web` and reinstall");
     }
   }
 

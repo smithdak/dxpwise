@@ -5,10 +5,8 @@ describe("authenticated shell navigation", () => {
   it("stays visible while a signed-in Clerk session is synchronizing with the API", () => {
     expect(
       isSurfaceNavigationAvailable({
-        authRequired: true,
-        clerkMode: true,
+        clerkConfigured: true,
         clerkSignedIn: true,
-        serverAuthenticated: false,
       }),
     ).toBe(true);
   });
@@ -16,22 +14,18 @@ describe("authenticated shell navigation", () => {
   it("stays hidden for signed-out Clerk sessions", () => {
     expect(
       isSurfaceNavigationAvailable({
-        authRequired: true,
-        clerkMode: true,
+        clerkConfigured: true,
         clerkSignedIn: false,
-        serverAuthenticated: false,
       }),
     ).toBe(false);
   });
 
-  it("uses server authentication outside Clerk mode", () => {
+  it("stays hidden when the browser build has no Clerk configuration", () => {
     expect(
       isSurfaceNavigationAvailable({
-        authRequired: true,
-        clerkMode: false,
-        clerkSignedIn: false,
-        serverAuthenticated: true,
+        clerkConfigured: false,
+        clerkSignedIn: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

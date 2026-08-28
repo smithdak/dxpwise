@@ -85,6 +85,30 @@ describe("web server API", () => {
   });
 });
 
+describe("production authentication configuration", () => {
+  it("requires Clerk even when a passphrase fallback is configured", async () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousPassword = process.env.DXPWISE_WEB_PASSWORD;
+    process.env.NODE_ENV = "production";
+    process.env.DXPWISE_WEB_PASSWORD = "test-passphrase";
+
+    try {
+      await expect(
+        startWebServer({
+          port: 0,
+          authenticator: null,
+          store: null,
+        }),
+      ).rejects.toThrow("Clerk authentication is required in production");
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousPassword === undefined) delete process.env.DXPWISE_WEB_PASSWORD;
+      else process.env.DXPWISE_WEB_PASSWORD = previousPassword;
+    }
+  });
+});
+
 describe("web server /api/ask with an injected agent", () => {
   let askServer: { port: number; close: () => void };
 

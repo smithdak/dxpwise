@@ -1,6 +1,7 @@
 node_modules/
 dist/
 web-dist/
+kb-data/
 playwright-report/
 test-results/
 *.tgz
@@ -13,3 +14,4 @@ test-results/
 .env
 .env.local
 .env.*.local
+.vercel

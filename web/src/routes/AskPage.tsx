@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchAsk,
@@ -39,6 +39,7 @@ export function AskPage({
   const [question, setQuestion] = useState("");
   const [selectedConnectionId, setSelectedConnectionId] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
+  const currentChatIdRef = useRef(chatId);
   const queryClient = useQueryClient();
   const chats = useQuery({
     queryKey: ["chats"],
@@ -96,13 +97,29 @@ export function AskPage({
 
   const ask = useMutation({
     mutationFn: fetchAsk,
-    onSuccess: (result) => {
-      if (result.chatId && result.chatId !== chatId) onNavigateChat(result.chatId);
+    onSuccess: (result, variables) => {
+      if (
+        result.chatId &&
+        result.chatId !== variables.chatId &&
+        currentChatIdRef.current === variables.chatId
+      ) {
+        onNavigateChat(result.chatId);
+      }
       void queryClient.invalidateQueries({ queryKey: ["chats"] });
       if (result.chatId) void queryClient.invalidateQueries({ queryKey: ["chat", result.chatId] });
     },
-    onError: (_error, variables) => setQuestion((current) => current || variables.q),
+    onError: (_error, variables) => {
+      if (currentChatIdRef.current === variables.chatId) {
+        setQuestion((current) => current || variables.q);
+      }
+    },
   });
+
+  useEffect(() => {
+    currentChatIdRef.current = chatId;
+    ask.reset();
+    setQuestion("");
+  }, [chatId]);
 
   function submitQuestion(rawQuestion: string): void {
     const q = rawQuestion.trim();
@@ -117,7 +134,8 @@ export function AskPage({
   }
 
   const messages = thread.data?.messages ?? [];
-  const pendingQuestion = ask.isPending ? ask.variables?.q : undefined;
+  const mutationMatchesView = ask.variables?.chatId === chatId;
+  const pendingQuestion = ask.isPending && mutationMatchesView ? ask.variables?.q : undefined;
   const immediateAnswer =
     ask.data &&
     (!persistenceAvailable || !chatId || ask.data.chatId === chatId) &&
@@ -126,15 +144,27 @@ export function AskPage({
       : undefined;
 
   return (
-    <main className={`ask-layout ${persistenceAvailable ? "ask-layout-persisted" : ""}`}>
+    <main
+      id="main-content"
+      className={`ask-layout ${persistenceAvailable ? "ask-layout-persisted" : ""}`}
+      tabIndex={-1}
+    >
       {persistenceAvailable ? (
         <ChatHistory
           activeChatId={chatId}
           chats={chats.data?.chats ?? []}
           loading={chats.isPending}
           error={chats.error as Error | null}
-          onNavigate={onNavigateChat}
-          onNew={onNewChat}
+          onNavigate={(nextChatId) => {
+            ask.reset();
+            setQuestion("");
+            onNavigateChat(nextChatId);
+          }}
+          onNew={() => {
+            ask.reset();
+            setQuestion("");
+            onNewChat();
+          }}
         />
       ) : null}
 
@@ -221,7 +251,7 @@ export function AskPage({
         ) : null}
 
         {thread.isPending && chatId ? (
-          <p className="ask-pending mono" role="status">
+          <p className="ask-pending" role="status">
             loading cited thread…
           </p>
         ) : null}
@@ -243,8 +273,8 @@ export function AskPage({
 
           {pendingQuestion ? <UserMessage content={pendingQuestion} pending /> : null}
 
-          {ask.isPending ? (
-            <div className="ask-pending mono" role="status">
+          {ask.isPending && mutationMatchesView ? (
+            <div className="ask-pending" role="status">
               searching records, reading sources — every claim will carry its citation
             </div>
           ) : null}
@@ -252,13 +282,16 @@ export function AskPage({
           {immediateAnswer && !ask.isPending ? <AnswerPanel result={immediateAnswer} /> : null}
         </div>
 
-        {ask.isError ? (
+        {ask.isError && mutationMatchesView ? (
           <div className="thread-alert" role="alert">
             <strong>The agent could not answer.</strong> {(ask.error as Error).message}
           </div>
         ) : null}
 
-        {messages.length === 0 && !ask.data && !ask.isPending && !thread.isPending ? (
+        {messages.length === 0 &&
+        !immediateAnswer &&
+        !(ask.isPending && mutationMatchesView) &&
+        !thread.isPending ? (
           <div className="ask-examples">
             <p className="ask-examples-label">Try:</p>
             {EXAMPLE_QUESTIONS.map((example) => (
@@ -324,13 +357,13 @@ function ChatHistory({
   return (
     <aside className="chat-history" aria-label="Chat history">
       <div className="chat-history-heading">
-        <h2 className="mono">Saved chats</h2>
+        <h2>Saved chats</h2>
         <button type="button" className="new-chat-button" onClick={onNew}>
           New
         </button>
       </div>
-      {loading ? <p className="mono chat-history-state">loading…</p> : null}
-      {error ? <p className="mono chat-history-error">history unavailable</p> : null}
+      {loading ? <p className="chat-history-state">Loading saved chats…</p> : null}
+      {error ? <p className="chat-history-error">History unavailable.</p> : null}
       {!loading && !error && chats.length === 0 ? (
         <p className="chat-history-state">Your cited conversations will appear here.</p>
       ) : null}
@@ -358,7 +391,7 @@ function ChatHistory({
 function UserMessage({ content, pending = false }: { content: string; pending?: boolean }) {
   return (
     <article className={`chat-message chat-message-user ${pending ? "is-pending" : ""}`}>
-      <p className="message-label mono">You</p>
+      <p className="message-label">You</p>
       <p>{content}</p>
     </article>
   );
@@ -405,7 +438,7 @@ function AnswerPanel({ result }: { result: AskResponse }) {
       <div className="answer-body">{parts}</div>
       {result.sources.length > 0 && (
         <footer className="answer-sources">
-          <h2 className="mono">Sources · dxp-kb</h2>
+          <h2>Sources · dxp-kb</h2>
           <ol>
             {result.sources.map((s) => (
               <li key={s.id}>

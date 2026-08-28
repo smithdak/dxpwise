@@ -152,14 +152,15 @@ export function SettingsPage({
   }
 
   const connections = settings.data?.connections ?? [];
-  const connectedCount = connections.filter((connection) => connection.configured).length;
+  const connectedCount = connections.filter(
+    (connection) => connection.configured && connection.status === "active",
+  ).length;
   const oauthError = connectError ?? (exchangeCode.error as Error | null)?.message ?? null;
 
   return (
-    <main className="settings-wrap">
+    <main id="main-content" className="settings-wrap" tabIndex={-1}>
       <div className="settings-heading">
         <div>
-          <p className="section-kicker mono">Model access</p>
           <h1>AI providers</h1>
           <p>Bring your own account, then choose the provider and model for each answer.</p>
         </div>
@@ -192,13 +193,17 @@ export function SettingsPage({
         <section className="settings-panel settings-inline-error" role="alert">
           <strong>Provider settings could not be loaded.</strong>
           <p>{(settings.error as Error).message}</p>
-          <button type="button" className="secondary-button" onClick={() => void settings.refetch()}>
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => void settings.refetch()}
+          >
             Try again
           </button>
         </section>
       ) : null}
 
-      {!settings.isError ? (
+      {providerConnectionsAvailable && !settings.isError ? (
         <div className="provider-grid" aria-busy={settings.isPending || exchangeCode.isPending}>
           {PROVIDERS.map((provider) => (
             <ProviderCard
@@ -244,12 +249,13 @@ function ProviderCard({
   const [keyError, setKeyError] = useState<string | null>(null);
   const [model, setModel] = useState(connection?.model ?? "");
   const [message, setMessage] = useState<string | null>(null);
+  const connectionActive = Boolean(connection?.configured && connection.status === "active");
   useEffect(() => setModel(connection?.model ?? ""), [connection?.model]);
 
   const models = useQuery({
     queryKey: ["settings", "provider-models", connection?.id],
     queryFn: () => fetchProviderModels(connection!.id),
-    enabled: Boolean(connection?.configured),
+    enabled: connectionActive,
     staleTime: 5 * 60 * 1000,
     retry: false,
   });
@@ -327,6 +333,8 @@ function ProviderCard({
           disabled={disabled}
           value={apiKey}
           onChange={(event) => setApiKey(event.target.value)}
+          aria-invalid={Boolean(keyError)}
+          aria-describedby={keyError ? `${provider.id}-error` : undefined}
         />
         <button
           type="submit"
@@ -346,12 +354,18 @@ function ProviderCard({
           <h2 id={`${provider.id}-heading`}>{provider.name}</h2>
           <p>{provider.description}</p>
         </div>
-        <span className={`connection-status ${connection?.configured ? "is-connected" : ""}`}>
-          {connection?.configured ? "connected" : "not connected"}
+        <span
+          className={`connection-status ${connectionActive ? "is-connected" : connection?.configured ? "is-invalid" : ""}`}
+        >
+          {connectionActive
+            ? "connected"
+            : connection?.configured
+              ? "reconnect needed"
+              : "not connected"}
         </span>
       </div>
 
-      {connection?.configured ? (
+      {connectionActive && connection ? (
         <div className="provider-connected-body">
           <div className="connection-summary">
             <div>
@@ -424,6 +438,11 @@ function ProviderCard({
         </div>
       ) : (
         <div className="provider-connect-body">
+          {connection?.configured ? (
+            <p className="provider-reconnect-note" role="status">
+              This connection is {connection.status}. Reconnect it to make it available in Ask.
+            </p>
+          ) : null}
           {provider.id === "openrouter" ? (
             <>
               <button
@@ -446,7 +465,7 @@ function ProviderCard({
       )}
 
       {error ? (
-        <p className="settings-error mono" role="alert">
+        <p id={`${provider.id}-error`} className="settings-error" role="alert">
           {error}
         </p>
       ) : null}

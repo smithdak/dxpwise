@@ -1,25 +1,98 @@
 {
-  "name": "DXPwise",
-  "northStar": "The Merged Review",
-  "focusRing": {
-    "queueRow": "outline: 2px solid #177245; outline-offset: -2px",
-    "default": "outline: 2px solid #177245; outline-offset: 2px",
-    "searchInput": "outline: 2px solid #177245; outline-offset: 1px"
-  },
-  "controlBorder": "#7d8b83",
-  "selectionRing": "box-shadow: inset 0 0 0 1px #177245",
-  "hatch": {
-    "stampLow": "repeating-linear-gradient(-45deg, rgba(161,58,58,0.14) 0 1px, transparent 1px 4px)"
-  },
-  "motion": {
-    "easeOut": "cubic-bezier(0.16, 1, 0.3, 1)",
-    "rowSettle": "220ms translateY(5px)+opacity stagger 25ms, capped 120ms, nth-child 1-5",
-    "expand": "grid-template-rows 0fr->1fr, 200ms cubic-bezier(0.16,1,0.3,1)",
-    "skeletonPulse": "opacity 1->0.45->1, 1.2s ease-in-out",
-    "reducedMotion": "all authored motion disabled; skeletons static at 0.6 opacity"
-  },
-  "selectChevron": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355635c' stroke-width='1.5'/%3E%3C/svg%3E\") no-repeat right 0.55rem center",
-  "keycap": "border: 1px solid #d9e1da; border-bottom-width: 2px; border-radius: 4px",
-  "textSelection": "background: rgba(23, 114, 69, 0.22)",
-  "scrollbar": "thumb #e3eae4, radius 5px, 2px paper border; track transparent"
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-26T17:35:19Z",
+  "title": "Design System: DXPwise",
+  "extensions": {
+    "typographyMeta": {
+      "display": {
+        "displayName": "Landing Display",
+        "purpose": "Editorial hero statements on the marketing surface only."
+      },
+      "displayMobile": {
+        "displayName": "Landing Display — Phone",
+        "purpose": "Responsive hero display range below the phone breakpoint."
+      },
+      "section": {
+        "displayName": "Landing Section",
+        "purpose": "Major section claims on the marketing surface."
+      },
+      "sectionCompact": {
+        "displayName": "Landing Section — Compact",
+        "purpose": "Shorter section claims that need a tighter maximum size."
+      },
+      "intro": {
+        "displayName": "Intro Title",
+        "purpose": "Focused authentication and onboarding introductions."
+      },
+      "page": {
+        "displayName": "Page Title",
+        "purpose": "Primary headings on authenticated operating surfaces."
+      },
+      "heading": {
+        "displayName": "Section Heading",
+        "purpose": "State titles and panel section headings."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "Product name only."
+      },
+      "title": {
+        "displayName": "Compact Title",
+        "purpose": "Result titles, controls, compact actions, and support copy."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary prose, answer text, and form content."
+      },
+      "meta": {
+        "displayName": "Metadata",
+        "purpose": "Dates, counts, source paths, hints, and supporting labels."
+      },
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "Uppercase grades, compact statuses, and terse queue labels."
+      }
+    },
+    "focusRing": {
+      "queueRow": "outline: 2px solid #177245; outline-offset: -2px",
+      "default": "outline: 2px solid #177245; outline-offset: 2px",
+      "searchInput": "outline: 2px solid #177245; outline-offset: 1px"
+    },
+    "controlBorder": "#7d8b83",
+    "selectionRing": "box-shadow: inset 0 0 0 1px #177245",
+    "hatch": {
+      "stampLow": "repeating-linear-gradient(-45deg, rgba(161,58,58,0.14) 0 1px, transparent 1px 4px)"
+    },
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Default easing for authored interface motion."
+      },
+      {
+        "name": "row-settle",
+        "value": "220ms translateY(5px) + opacity, staggered 25ms and capped at 120ms",
+        "purpose": "A restrained first-load settle for the first five queue rows."
+      },
+      {
+        "name": "expand",
+        "value": "grid-template-rows 0fr to 1fr over 200ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Result-row detail expansion and collapse."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "opacity 1 to 0.45 to 1 over 1.2s ease-in-out",
+        "purpose": "Loading feedback that preserves the row silhouette."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all authored motion disabled; skeletons remain static at 0.6 opacity",
+        "purpose": "Reduced-motion behavior for every animated surface."
+      }
+    ],
+    "selectChevron": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2355635c' stroke-width='1.5'/%3E%3C/svg%3E\") no-repeat right 0.55rem center",
+    "keycap": "border: 1px solid #d9e1da; border-bottom-width: 2px; border-radius: 4px",
+    "textSelection": "background: rgba(23, 114, 69, 0.22)",
+    "scrollbar": "thumb #e3eae4, radius 5px, 2px paper border; track transparent"
+  }
 }

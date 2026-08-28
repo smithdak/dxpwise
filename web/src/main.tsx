@@ -13,21 +13,31 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Link,
   Outlet,
   RouterProvider,
   useParams,
   useSearch,
 } from "@tanstack/react-router";
+import { KnowledgeSnapshotPopover } from "./components/KnowledgeSnapshotPopover";
 import { SearchPage, type SearchRecord } from "./routes/SearchPage";
-import { AskPage } from "./routes/AskPage";
 import { LandingPage } from "./routes/LandingPage";
 import { LoginView } from "./routes/LoginView";
-import { SettingsPage } from "./routes/SettingsPage";
-import { fetchStatus, logout, setAuthTokenProvider, UNAUTHORIZED_EVENT } from "./api";
+import { fetchStatus, setAuthTokenProvider, UNAUTHORIZED_EVENT } from "./api";
+import { FAMILIES, PLATFORMS } from "./constants";
 import { isSurfaceNavigationAvailable } from "./shell-access";
 import "./styles.css";
 
-const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY?.trim();
+const AskPage = React.lazy(() =>
+  import("./routes/AskPage").then((module) => ({ default: module.AskPage })),
+);
+const SettingsPage = React.lazy(() =>
+  import("./routes/SettingsPage").then((module) => ({ default: module.SettingsPage })),
+);
+
+const clerkPublishableKey = (
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ?? import.meta.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+)?.trim();
 const ClerkSignedInContext = React.createContext(false);
 const clerkAppearance = {
   variables: {
@@ -48,6 +58,24 @@ const clerkAppearance = {
     footerActionLink: { fontWeight: 600 },
   },
 } as const;
+const clerkLocalization = {
+  signIn: {
+    start: {
+      title: "Sign in to DXPwise",
+      titleCombined: "Sign in to DXPwise",
+      subtitle: "Welcome back. Your cited workspace is ready.",
+      subtitleCombined: "Welcome back. Your cited workspace is ready.",
+    },
+  },
+  signUp: {
+    start: {
+      title: "Create your DXPwise account",
+      titleCombined: "Create your DXPwise account",
+      subtitle: "Free to join. Sign in is required to use the workspace.",
+      subtitleCombined: "Free to join. Sign in is required to use the workspace.",
+    },
+  },
+} as const;
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -61,14 +89,29 @@ const landingRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/search",
-  validateSearch: (search: Record<string, unknown>): SearchRecord => ({
-    q: typeof search.q === "string" ? search.q : "",
-    platform: typeof search.platform === "string" && search.platform ? search.platform : undefined,
-    version: typeof search.version === "string" && search.version ? search.version : undefined,
-    family: typeof search.family === "string" && search.family ? search.family : undefined,
-    kind:
-      search.kind === "op" || search.kind === "work" ? (search.kind as "op" | "work") : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): SearchRecord => {
+    const platform =
+      typeof search.platform === "string" && Object.hasOwn(PLATFORMS, search.platform)
+        ? search.platform
+        : undefined;
+    const version =
+      platform && typeof search.version === "string" && PLATFORMS[platform].includes(search.version)
+        ? search.version
+        : undefined;
+    const family =
+      typeof search.family === "string" && FAMILIES.some(([code]) => code === search.family)
+        ? search.family
+        : undefined;
+
+    return {
+      q: typeof search.q === "string" ? search.q : "",
+      platform,
+      version,
+      family,
+      kind:
+        search.kind === "op" || search.kind === "work" ? (search.kind as "op" | "work") : undefined,
+    };
+  },
 });
 
 const askRoute = createRoute({
@@ -128,43 +171,30 @@ function ClerkAccountControls({ signedIn }: { signedIn: boolean }) {
   );
 }
 
-function SurfaceNav({
-  pathname,
-  onSearch,
-  onAsk,
-  onSettings,
-}: {
-  pathname: string;
-  onSearch: () => void;
-  onAsk: () => void;
-  onSettings: () => void;
-}) {
+function SurfaceNav({ pathname }: { pathname: string }) {
   return (
     <nav className="tabs" aria-label="Surfaces">
-      <button
-        type="button"
+      <Link
+        to="/search"
         className={`tab ${pathname === "/search" ? "tab-active" : ""}`}
         aria-current={pathname === "/search" ? "page" : undefined}
-        onClick={onSearch}
       >
         Search
-      </button>
-      <button
-        type="button"
+      </Link>
+      <Link
+        to="/ask"
         className={`tab ${pathname.startsWith("/ask") ? "tab-active" : ""}`}
         aria-current={pathname.startsWith("/ask") ? "page" : undefined}
-        onClick={onAsk}
       >
         Ask
-      </button>
-      <button
-        type="button"
+      </Link>
+      <Link
+        to="/settings"
         className={`tab ${pathname === "/settings" ? "tab-active" : ""}`}
         aria-current={pathname === "/settings" ? "page" : undefined}
-        onClick={onSettings}
       >
         Settings
-      </button>
+      </Link>
     </nav>
   );
 }
@@ -177,12 +207,10 @@ function App() {
   const queryClient = useQueryClient();
   const pathname = router.state.location.pathname;
   const onLanding = pathname === "/";
-  const authRequired = status.data?.auth?.required ?? false;
+  const clerkConfigured = Boolean(clerkPublishableKey);
   const serverClerkMode = status.data?.auth?.mode === "clerk";
-  const clerkMode = serverClerkMode && Boolean(clerkPublishableKey);
-  const clerkConfigurationMissing = serverClerkMode && !clerkPublishableKey;
-  const authenticated =
-    (status.data?.auth?.authenticated ?? false) && (!clerkMode || clerkSignedIn);
+  const serverAuthenticated = status.data?.auth?.authenticated ?? false;
+  const authenticated = clerkConfigured && clerkSignedIn && serverClerkMode && serverAuthenticated;
   const persistenceAvailable = status.data?.persistence?.available ?? false;
   const persistenceHealthy = status.data?.persistence?.healthy ?? persistenceAvailable;
   const providerConnectionsAvailable =
@@ -192,11 +220,21 @@ function App() {
   // Keep navigation stable during that handoff; protected page data remains
   // gated on the backend-authenticated status below.
   const navigationAvailable = isSurfaceNavigationAvailable({
-    authRequired,
-    clerkMode,
+    clerkConfigured,
     clerkSignedIn,
-    serverAuthenticated: authenticated,
   });
+
+  useEffect(() => {
+    const surface =
+      pathname === "/"
+        ? "Cited intelligence"
+        : pathname.startsWith("/ask")
+          ? "Ask"
+          : pathname === "/settings"
+            ? "Settings"
+            : "Search";
+    document.title = `${surface} · DXPwise`;
+  }, [pathname]);
 
   useEffect(() => {
     function onUnauthorized() {
@@ -207,7 +245,7 @@ function App() {
   }, [queryClient]);
 
   const onParams = useCallback((next: SearchRecord) => {
-    void router.navigate({ to: "/search", search: next });
+    void router.navigate({ to: "/search", search: next, replace: true });
   }, []);
   const onAsk = useCallback(() => {
     void router.navigate({ to: "/ask" });
@@ -221,50 +259,42 @@ function App() {
   const onSearch = useCallback(() => {
     void router.navigate({ to: "/search" });
   }, []);
-  const onHome = useCallback(() => {
-    void router.navigate({ to: "/" });
-  }, []);
-  const onAuthSuccess = useCallback(() => {
+  const onRetryStatus = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["status"] });
-  }, [queryClient]);
-  const onSignOut = useCallback(() => {
-    void logout().then(() =>
-      queryClient.invalidateQueries({ queryKey: ["status"] }).then(() => {
-        void router.navigate({ to: "/" });
-      }),
-    );
   }, [queryClient]);
 
   if (onLanding) {
     return (
       <div className="shell">
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
         <header className="topbar">
           <span className="wordmark">
             DXPwise<span className="wordmark-dot">.</span>
           </span>
-          {navigationAvailable ? (
-            <SurfaceNav
-              pathname={pathname}
-              onSearch={onSearch}
-              onAsk={onAsk}
-              onSettings={onSettings}
-            />
-          ) : null}
-          <div className="kb-meta mono" aria-label="Knowledge base snapshot">
-            {status.data && (
-              <>
-                <span className="kb-ref">KB@{status.data.ref.slice(0, 7)}</span>
-                {!navigationAvailable ? (
-                  <button type="button" className="tab tab-active" onClick={onSearch}>
-                    Enter
-                  </button>
-                ) : null}
-              </>
+          {navigationAvailable ? <SurfaceNav pathname={pathname} /> : null}
+          <div className="kb-meta mono" aria-label="Workspace status">
+            {status.data ? (
+              <KnowledgeSnapshotPopover
+                kbRef={status.data.ref}
+                ops={status.data.ops}
+                work={status.data.work}
+              />
+            ) : null}
+            {clerkConfigured ? (
+              <ClerkAccountControls signedIn={clerkSignedIn} />
+            ) : (
+              <span className="auth-config-status">sign-in unavailable</span>
             )}
-            {clerkMode ? <ClerkAccountControls signedIn={clerkSignedIn} /> : null}
           </div>
         </header>
-        <LandingPage onEnter={onSearch} status={status.data} />
+        <LandingPage
+          authAvailable={clerkConfigured}
+          onEnter={onSearch}
+          signedIn={clerkSignedIn}
+          status={status.data}
+        />
         <footer className="hints mono">
           <span className="hints-right">answers cite sources · nothing merges uncited</span>
         </footer>
@@ -274,19 +304,15 @@ function App() {
 
   return (
     <div className="shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <header className="topbar">
-        <button type="button" className="wordmark wordmark-link" onClick={onHome}>
+        <Link to="/" className="wordmark wordmark-link">
           DXPwise<span className="wordmark-dot">.</span>
-        </button>
-        {navigationAvailable ? (
-          <SurfaceNav
-            pathname={pathname}
-            onSearch={onSearch}
-            onAsk={onAsk}
-            onSettings={onSettings}
-          />
-        ) : null}
-        <div className="kb-meta mono" aria-label="Knowledge base snapshot">
+        </Link>
+        {navigationAvailable ? <SurfaceNav pathname={pathname} /> : null}
+        <div className="kb-meta mono" aria-label="Workspace status">
           {status.data && (
             <>
               {status.data.agent?.available && (
@@ -297,70 +323,133 @@ function App() {
                   agent live
                 </span>
               )}
-              <span className="kb-ref">KB@{status.data.ref.slice(0, 7)}</span>
+              <KnowledgeSnapshotPopover
+                kbRef={status.data.ref}
+                ops={status.data.ops}
+                work={status.data.work}
+              />
               <span className="kb-counts">
                 {status.data.ops} ops · {status.data.work} work
               </span>
-              {authRequired &&
-                (clerkMode ? (
-                  <ClerkAccountControls signedIn={clerkSignedIn} />
-                ) : authenticated ? (
-                  <button type="button" className="signout mono" onClick={onSignOut}>
-                    sign out
-                  </button>
-                ) : null)}
             </>
+          )}
+          {clerkConfigured ? (
+            <ClerkAccountControls signedIn={clerkSignedIn} />
+          ) : (
+            <span className="auth-config-status">sign-in unavailable</span>
           )}
         </div>
       </header>
 
-      {status.isPending ? (
-        <div className="queue-wrap" aria-busy="true" />
-      ) : clerkConfigurationMissing ? (
-        <div className="state-block" role="alert">
-          <h2>Hosted sign-in is not configured in this web build.</h2>
-          <p>
-            Set <code>VITE_CLERK_PUBLISHABLE_KEY</code> and rebuild DXPwise.
-          </p>
-        </div>
-      ) : authRequired && !authenticated ? (
-        <LoginView mode={clerkMode ? "clerk" : "passphrase"} onSuccess={onAuthSuccess} />
+      {!clerkConfigured ? (
+        <ProtectedAccessState
+          title="Sign-in is temporarily unavailable."
+          message="This deployment is missing its account configuration. Search, Ask, and Settings remain locked until the operator restores it."
+        />
+      ) : !clerkSignedIn ? (
+        <LoginView />
+      ) : status.isPending ? (
+        <SurfaceFallback label="Verifying your account" />
+      ) : status.isError ? (
+        <ProtectedAccessState
+          title="We couldn’t verify your workspace."
+          message="No product data was opened. Retry after the service connection is restored."
+          onRetry={onRetryStatus}
+        />
+      ) : !serverClerkMode ? (
+        <ProtectedAccessState
+          title="This deployment is not enforcing account sessions."
+          message="DXPwise has kept every capability locked. The operator must configure Clerk on the API before the workspace can open."
+        />
+      ) : !authenticated ? (
+        <ProtectedAccessState
+          title="Your account session could not be verified."
+          message="Refresh the session and try again. Search, Ask, and Settings remain locked while verification is incomplete."
+          onRetry={onRetryStatus}
+        />
       ) : pathname === "/settings" ? (
-        <SettingsPage
-          providerConnectionsAvailable={providerConnectionsAvailable}
-          providerConnectionsReason={providerConnectionsReason}
-          onBackToAsk={onAsk}
-        />
+        <React.Suspense fallback={<SurfaceFallback label="Loading provider settings" />}>
+          <SettingsPage
+            providerConnectionsAvailable={providerConnectionsAvailable}
+            providerConnectionsReason={providerConnectionsReason}
+            onBackToAsk={onAsk}
+          />
+        </React.Suspense>
       ) : pathname.startsWith("/ask") ? (
-        <AskPage
-          agent={status.data?.agent}
-          chatId={routeParams.chatId}
-          persistenceAvailable={persistenceAvailable}
-          providerConnectionsAvailable={providerConnectionsAvailable}
-          providerConnectionsReason={providerConnectionsReason}
-          onNavigateChat={onChat}
-          onNewChat={onAsk}
-          onOpenSettings={onSettings}
-        />
+        <React.Suspense fallback={<SurfaceFallback label="Loading cited conversations" />}>
+          <AskPage
+            agent={status.data?.agent}
+            chatId={routeParams.chatId}
+            persistenceAvailable={persistenceAvailable}
+            providerConnectionsAvailable={providerConnectionsAvailable}
+            providerConnectionsReason={providerConnectionsReason}
+            onNavigateChat={onChat}
+            onNewChat={onAsk}
+            onOpenSettings={onSettings}
+          />
+        </React.Suspense>
       ) : (
         <SearchPage params={params} onParams={onParams} />
       )}
 
       {navigationAvailable && (
         <footer className="hints mono">
-          <span>
-            <kbd>/</kbd> search
-          </span>
-          <span>
-            <kbd>j</kbd>/<kbd>k</kbd> move
-          </span>
-          <span>
-            <kbd>enter</kbd> expand row
-          </span>
+          {pathname === "/search" && (
+            <>
+              <span>
+                <kbd>/</kbd> search
+              </span>
+              <span>
+                <kbd>j</kbd>/<kbd>k</kbd> move
+              </span>
+              <span>
+                <kbd>enter</kbd> expand row
+              </span>
+            </>
+          )}
           <span className="hints-right">answers cite sources · nothing merges uncited</span>
         </footer>
       )}
     </div>
+  );
+}
+
+function SurfaceFallback({ label }: { label: string }) {
+  return (
+    <main
+      id="main-content"
+      className="queue-wrap surface-loading"
+      tabIndex={-1}
+      aria-label={label}
+      aria-busy="true"
+    />
+  );
+}
+
+function ProtectedAccessState({
+  title,
+  message,
+  onRetry,
+}: {
+  title: string;
+  message: string;
+  onRetry?: () => void;
+}) {
+  return (
+    <main
+      id="main-content"
+      className="state-block protected-access-state"
+      tabIndex={-1}
+      role="alert"
+    >
+      <h1>{title}</h1>
+      <p>{message}</p>
+      {onRetry ? (
+        <button type="button" className="secondary-button" onClick={onRetry}>
+          Retry verification
+        </button>
+      ) : null}
+    </main>
   );
 }
 
@@ -443,7 +532,11 @@ function HostedApp() {
 function RootApp() {
   if (!clerkPublishableKey) return <RouterProvider router={router} />;
   return (
-    <ClerkProvider publishableKey={clerkPublishableKey} appearance={clerkAppearance}>
+    <ClerkProvider
+      publishableKey={clerkPublishableKey}
+      appearance={clerkAppearance}
+      localization={clerkLocalization}
+    >
       <HostedApp />
     </ClerkProvider>
   );

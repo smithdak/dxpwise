@@ -1,0 +1,15 @@
+.git
+.agents
+.codex
+.impeccable
+.opencode
+node_modules
+dist
+web/dist
+web-dist
+playwright-report
+test-results
+.env
+.env.local
+.env.*.local
+*.tgz

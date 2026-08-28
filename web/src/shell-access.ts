@@ -1,15 +1,11 @@
 export interface ShellAccessInput {
-  authRequired: boolean;
-  clerkMode: boolean;
+  clerkConfigured: boolean;
   clerkSignedIn: boolean;
-  serverAuthenticated: boolean;
 }
 
 export function isSurfaceNavigationAvailable({
-  authRequired,
-  clerkMode,
+  clerkConfigured,
   clerkSignedIn,
-  serverAuthenticated,
 }: ShellAccessInput): boolean {
-  return !authRequired || (clerkMode ? clerkSignedIn : serverAuthenticated);
+  return clerkConfigured && clerkSignedIn;
 }

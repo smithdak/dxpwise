@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { fetchSearch, type SearchHit } from "../api";
 import { EXAMPLE_QUERIES, FAMILIES, PLATFORMS } from "../constants";
-import { RefChip } from "../components/RefChip";
-import { ConfidenceStamp } from "../components/ConfidenceStamp";
-import { BranchChips } from "../components/BranchChips";
-import { AsOfDate } from "../components/AsOfDate";
+import { EvidenceReceipt } from "../components/EvidenceReceipt";
 import { SkeletonRows } from "../components/SkeletonRows";
 
 export interface SearchRecord {
@@ -28,6 +25,11 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const paramsRef = useRef(params);
+
+  useEffect(() => {
+    paramsRef.current = params;
+  }, [params]);
 
   useEffect(() => {
     setDraftQ(params.q ?? "");
@@ -36,11 +38,10 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
   useEffect(() => {
     if ((params.q ?? "") === draftQ) return;
     const t = setTimeout(() => {
-      onParams({ ...params, q: draftQ });
+      onParams({ ...paramsRef.current, q: draftQ || undefined });
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftQ]);
+  }, [draftQ, onParams, params.q]);
 
   useEffect(() => {
     setExpandedKey(null);
@@ -58,6 +59,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
   const results = useQuery({
     queryKey: ["search", filters],
     queryFn: () => fetchSearch(filters),
+    placeholderData: keepPreviousData,
   });
 
   const hits = results.data?.hits ?? [];
@@ -103,7 +105,12 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
 
   return (
     <>
-      <form className="querybar" role="search" onSubmit={(e) => e.preventDefault()}>
+      <form
+        className={`querybar ${results.isFetching ? "querybar-fetching" : ""}`}
+        role="search"
+        aria-busy={results.isFetching}
+        onSubmit={(e) => e.preventDefault()}
+      >
         <select
           aria-label="Platform filter"
           value={params.platform ?? ""}
@@ -164,15 +171,29 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
           aria-label="Search query"
           autoFocus
         />
-        <output className="hit-count mono">
+        <output className="hit-count mono" aria-live="polite">
           {results.isSuccess
             ? `${hits.length} shown · ${(results.data.total_ops + results.data.total_work).toLocaleString()} in KB`
             : ""}
         </output>
+        {(draftQ || hasFilters) && (
+          <button
+            type="button"
+            className="query-clear"
+            onClick={() => {
+              setDraftQ("");
+              onParams({});
+              inputRef.current?.focus();
+            }}
+          >
+            Clear
+          </button>
+        )}
       </form>
 
-      <main className="queue-wrap">
-        {results.isLoading && <SkeletonRows />}
+      <main id="main-content" className="queue-wrap" tabIndex={-1} aria-busy={results.isFetching}>
+        <h1 className="sr-only">Search the DXPwise knowledge base</h1>
+        {results.isPending && <SkeletonRows />}
 
         {results.isError && (
           <div className="state-block" role="alert">
@@ -210,20 +231,33 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
         )}
 
         {hits.length > 0 && (
-          <ul className="queue results-settle" ref={listRef}>
-            {hits.map((hit, i) => {
-              const key = `${hit.id}:${i}`;
-              return (
-                <ResultRow
-                  key={key}
-                  hit={hit}
-                  index={i + 1}
-                  expanded={expandedKey === key}
-                  onToggle={() => setExpandedKey(expandedKey === key ? null : key)}
-                />
-              );
-            })}
-          </ul>
+          <>
+            <div className="queue-header mono" aria-hidden="true">
+              <span>#</span>
+              <span>confidence</span>
+              <span>record</span>
+              <span>title</span>
+              <span>track</span>
+              <span>as of</span>
+            </div>
+            <ul
+              className={`queue results-settle ${results.isPlaceholderData ? "queue-updating" : ""}`}
+              ref={listRef}
+            >
+              {hits.map((hit, i) => {
+                const key = `${hit.id}:${i}`;
+                return (
+                  <ResultRow
+                    key={key}
+                    hit={hit}
+                    index={i + 1}
+                    expanded={expandedKey === key}
+                    onToggle={() => setExpandedKey(expandedKey === key ? null : key)}
+                  />
+                );
+              })}
+            </ul>
+          </>
         )}
       </main>
     </>
@@ -260,14 +294,7 @@ function ResultRow({
         aria-controls={regionId}
         onClick={onToggle}
       >
-        <span className="gutter mono" aria-hidden="true">
-          {String(index).padStart(3, "0")}
-        </span>
-        <ConfidenceStamp level={hit.confidence ?? undefined} />
-        <RefChip id={hit.id} kind={hit.kind} family={hit.family} />
-        <span className="row-title">{hit.title ?? hit.id}</span>
-        <BranchChips platform={hit.platform} version={hit.version} workKind={hit.kind === "work"} />
-        <AsOfDate date={hit.as_of} />
+        <EvidenceReceipt hit={hit} index={index} />
       </button>
       <div
         id={regionId}

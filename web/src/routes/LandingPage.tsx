@@ -1,76 +1,171 @@
+import { SignInButton, SignUpButton } from "@clerk/react";
 import type { StatusResponse } from "../api";
 
-export function LandingPage({ onEnter, status }: { onEnter: () => void; status?: StatusResponse }) {
+function LandingActions({
+  authAvailable,
+  onEnter,
+  signedIn,
+}: {
+  authAvailable: boolean;
+  onEnter: () => void;
+  signedIn: boolean;
+}) {
+  if (!authAvailable) {
+    return (
+      <p className="landing-auth-unavailable" role="status">
+        Account access is temporarily unavailable.
+      </p>
+    );
+  }
+
+  if (signedIn) {
+    return (
+      <button type="button" className="ask-button landing-enter" onClick={onEnter}>
+        Open your workspace
+      </button>
+    );
+  }
+
   return (
-    <main className="landing">
-      <section className="landing-hero">
+    <>
+      <SignUpButton mode="modal">
+        <button type="button" className="ask-button landing-enter">
+          Create free account
+        </button>
+      </SignUpButton>
+      <SignInButton mode="modal">
+        <button type="button" className="secondary-button landing-enter">
+          Sign in
+        </button>
+      </SignInButton>
+    </>
+  );
+}
+
+export function LandingPage({
+  authAvailable,
+  onEnter,
+  signedIn,
+  status,
+}: {
+  authAvailable: boolean;
+  onEnter: () => void;
+  signedIn: boolean;
+  status?: StatusResponse;
+}) {
+  return (
+    <main id="main-content" className="landing" tabIndex={-1}>
+      <section className="landing-hero" aria-labelledby="landing-title">
         <div className="landing-copy">
-          <h1>
+          <h1 id="landing-title">
             Cited answers for DXP work<span className="wordmark-dot">.</span>
           </h1>
           <p className="landing-sub">
-            Every claim lands with its receipts. Answers are verified against a pinned snapshot of
-            the dxp-kb corpus — track-qualified citations or an honest "not covered", never
-            confident invention.
+            Create a free account to search version-pinned DXP knowledge, ask questions whose claims
+            resolve to sources, and keep the evidence attached to the work.
           </p>
           <div className="landing-actions">
-            <button type="button" className="ask-button landing-enter" onClick={onEnter}>
-              Enter the review queue
-            </button>
-            <a
-              className="landing-github mono"
-              href="https://github.com/smithdak/open-dxp"
-              target="_blank"
-              rel="noreferrer"
-            >
-              DXPwise source · smithdak/open-dxp (current repository)
-            </a>
+            <LandingActions authAvailable={authAvailable} onEnter={onEnter} signedIn={signedIn} />
           </div>
+          <dl className="landing-ledger" aria-label="Workspace access summary">
+            <div>
+              <dt>Snapshot</dt>
+              <dd className="mono">{status ? `KB@${status.ref.slice(0, 7)}` : "pinned"}</dd>
+            </div>
+            <div>
+              <dt>Access</dt>
+              <dd>{signedIn ? "Workspace verified" : "Free account required"}</dd>
+            </div>
+          </dl>
         </div>
 
-        <figure className="landing-card" aria-hidden="true">
-          <figcaption className="mono landing-card-q">
-            how do we move XP content to XM Cloud?
-          </figcaption>
-          <p className="landing-card-a">
-            Content moves by Item Transfer, code retargets to the XM Cloud SDK, identity moves to
-            external providers <span className="cite-marker">sitecore/xm-cloud/OP-MIG-004</span>
-          </p>
-          <ul className="landing-card-meta mono">
+        <section className="landing-evidence" aria-labelledby="workspace-preview-heading">
+          <header className="landing-evidence-heading">
+            <h2 id="workspace-preview-heading">Your private evidence workspace</h2>
+            <span className={`landing-live-status ${signedIn ? "" : "is-locked"}`}>
+              {signedIn ? "account verified" : "sign-in required"}
+            </span>
+          </header>
+          <div className="landing-query">
+            <span>Access</span>
+            <p>Search, Ask, and Settings unlock only after account verification.</p>
+          </div>
+          <ol className="landing-access-list">
             <li>
-              <span className="stamp stamp-high">HIGH</span>
+              <strong>Search the exact track.</strong>
+              <p>Filter the pinned corpus by platform, version, family, and record type.</p>
             </li>
-            <li>as_of 2026-08-24</li>
-            <li>{status ? `KB@${status.ref.slice(0, 7)}` : "KB@pinned"}</li>
-          </ul>
-        </figure>
+            <li>
+              <strong>Ask with receipts.</strong>
+              <p>Every supported claim resolves to a cited KB record or says “not covered.”</p>
+            </li>
+            <li>
+              <strong>Keep account-scoped work.</strong>
+              <p>Saved threads and provider connections remain inside your verified workspace.</p>
+            </li>
+          </ol>
+          <footer className="landing-evidence-footer mono">
+            <span>account-scoped</span>
+            <span>Search · Ask · Settings</span>
+          </footer>
+        </section>
       </section>
 
-      <section className="landing-steps">
-        <h2 className="mono">How the queue works</h2>
+      <section className="landing-steps" aria-labelledby="receipts-heading">
+        <header className="landing-section-heading">
+          <h2 id="receipts-heading">From question to cited answer.</h2>
+          <p>
+            DXPwise keeps version, confidence, currency, and vendor evidence visible at every step.
+          </p>
+        </header>
         <ol className="landing-steps-list">
           <li className="step-primary">
-            <strong>Pin a snapshot.</strong> The queue reads one immutable KB ref — every citation
-            resolves inside the same corpus until you deliberately move it.
+            <span className="landing-step-index mono">01</span>
+            <div>
+              <strong>Create your account.</strong>
+              <p>Signup is free. Product capabilities remain closed until Clerk verifies you.</p>
+            </div>
           </li>
           <li>
-            <strong>Search across tracks.</strong> The same op ID can mean different things per
-            version track; rows carry their branch, confidence stamp, and as-of date.
+            <span className="landing-step-index mono">02</span>
+            <div>
+              <strong>Search exact tracks.</strong>
+              <p>
+                The same operation can differ by version. Every result keeps its branch, confidence,
+                and as-of date in view.
+              </p>
+            </div>
           </li>
           <li>
-            <strong>Ask, then read the citations.</strong> Markers are verified against the KB
-            before the answer is shown. Uncovered questions say so instead of guessing.
+            <span className="landing-step-index mono">03</span>
+            <div>
+              <strong>Ask with receipts.</strong>
+              <p>
+                Citation markers are checked against the pinned KB before an answer is shown.
+                Uncovered questions stop instead of guessing.
+              </p>
+            </div>
           </li>
         </ol>
       </section>
 
-      <section className="landing-install">
-        <h2 className="mono">Run it yourself</h2>
-        <p className="landing-install-cmd mono">$ npx dxpwise web</p>
-        <p className="landing-install-note">
-          Self-hosted. Add Clerk, durable Postgres storage, and OpenRouter when you are ready for
-          accounts, saved work, and bring-your-own-provider answers.
-        </p>
+      <section className="landing-conversion" aria-labelledby="conversion-heading">
+        <div>
+          <h2 id="conversion-heading">Keep the work private. Keep the evidence visible.</h2>
+          <p className="landing-conversion-note">
+            DXPwise is a hosted workspace with nothing to install. Your searches, cited threads, and
+            provider setup appear only after sign-in.
+          </p>
+        </div>
+        <div className="landing-conversion-action">
+          <div className="landing-access-promise">
+            <strong>Free account</strong>
+            <span>No anonymous workspace access.</span>
+          </div>
+          <div className="landing-actions">
+            <LandingActions authAvailable={authAvailable} onEnter={onEnter} signedIn={signedIn} />
+          </div>
+        </div>
       </section>
     </main>
   );

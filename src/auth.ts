@@ -31,6 +31,9 @@ function toWebRequest(req: IncomingMessage): Request {
 interface ClerkEnvironment {
   DXPWISE_AUTHORIZED_PARTIES?: string;
   NODE_ENV?: string;
+  VERCEL_BRANCH_URL?: string;
+  VERCEL_PROJECT_PRODUCTION_URL?: string;
+  VERCEL_URL?: string;
 }
 
 const LOCAL_AUTHORIZED_PARTIES = [
@@ -42,20 +45,39 @@ const LOCAL_AUTHORIZED_PARTIES = [
   "http://127.0.0.1:8930",
 ];
 
+function vercelOrigin(value: string | undefined): string | undefined {
+  const hostname = value?.trim();
+  if (!hostname) return undefined;
+
+  try {
+    const url = new URL(hostname.includes("://") ? hostname : `https://${hostname}`);
+    return url.protocol === "https:" ? url.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function resolveAuthorizedParties(env: ClerkEnvironment = process.env): string[] {
   const configured = (env.DXPWISE_AUTHORIZED_PARTIES ?? "")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean);
 
-  if (env.NODE_ENV === "production") {
-    if (configured.length === 0) {
-      throw new Error("DXPWISE_AUTHORIZED_PARTIES is required when Clerk runs in production");
-    }
-    return configured;
+  const vercelParties = [
+    vercelOrigin(env.VERCEL_URL),
+    vercelOrigin(env.VERCEL_BRANCH_URL),
+    vercelOrigin(env.VERCEL_PROJECT_PRODUCTION_URL),
+  ].filter((value): value is string => Boolean(value));
+  const developmentParties = env.NODE_ENV === "production" ? [] : LOCAL_AUTHORIZED_PARTIES;
+  const parties = [...new Set([...configured, ...vercelParties, ...developmentParties])];
+
+  if (env.NODE_ENV === "production" && parties.length === 0) {
+    throw new Error(
+      "DXPWISE_AUTHORIZED_PARTIES or a trusted Vercel deployment origin is required when Clerk runs in production",
+    );
   }
 
-  return [...new Set([...configured, ...LOCAL_AUTHORIZED_PARTIES])];
+  return parties;
 }
 
 export function createClerkAuthenticatorFromEnv(): ClerkAuthenticator | undefined {

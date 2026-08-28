@@ -15,6 +15,44 @@ colors:
   grade-red: "#a13a3a"
   green-wash: "rgba(23, 114, 69, 0.08)"
 typography:
+  display:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(3.25rem, 6.8vw, 5.75rem)"
+    fontWeight: 700
+    lineHeight: 0.96
+    letterSpacing: "-0.038em"
+  displayMobile:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(2.75rem, 14vw, 4rem)"
+    fontWeight: 700
+    lineHeight: 0.96
+    letterSpacing: "-0.038em"
+  section:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 4vw, 3.75rem)"
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: "-0.035em"
+  sectionCompact:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "clamp(2rem, 3.6vw, 3.25rem)"
+    fontWeight: 700
+    lineHeight: 1.02
+    letterSpacing: "-0.035em"
+  intro:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "2rem"
+    fontWeight: 700
+    letterSpacing: "-0.02em"
+  page:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 700
+    letterSpacing: "-0.015em"
+  heading:
+    fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
+    fontSize: "1.0625rem"
+    fontWeight: 700
   wordmark:
     fontFamily: "Overpass, Segoe UI, system-ui, sans-serif"
     fontSize: "1.0625rem"
@@ -146,11 +184,16 @@ A restrained paper-and-ink palette where a single verification green carries all
 
 ### Hierarchy
 
+- **Display** (700, fluid 3.25–5.75rem; 2.75–4rem on phones): landing-page hero statements only.
+- **Section** (700, fluid 2–3.75rem): major landing-page section claims.
+- **Intro** (700, 2rem): focused authentication and onboarding introductions.
+- **Page** (700, 1.5rem): primary headings on authenticated operating surfaces.
+- **Heading** (700, 1.0625rem): state titles and panel section headings.
 - **Wordmark** (700, 1.0625rem): product name only; the green period is part of the mark.
-- **Title** (400, 0.9375rem): result row titles, single line with ellipsis on desktop.
+- **Title** (400, 0.9375rem): result titles, controls, compact actions, and support copy.
 - **Body** (400, 1rem, 1.45): search input, summaries capped at 68ch.
-- **Meta** (400, 0.8125rem, tabular): IDs, dates, counts, keyboard hints, source paths.
-- **Stamp** (500, 0.6875rem, 0.08em tracking, uppercase): HIGH / MED / LOW grades.
+- **Meta** (400, 0.8125rem, tabular where measured): IDs, dates, counts, source paths, hints, and supporting labels.
+- **Stamp** (500, 0.6875rem, 0.08em tracking, uppercase): confidence grades, compact statuses, and terse queue labels.
 
 ### Named Rules
 

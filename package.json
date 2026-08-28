@@ -4,8 +4,9 @@
   "description": "Cited intelligence for digital experience teams, grounded in version-pinned dxp-kb records.",
   "type": "module",
   "license": "Apache-2.0",
+  "packageManager": "pnpm@11.22.0",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "bin": {
     "dxpwise": "dist/cli.js"
@@ -18,27 +19,26 @@
     "README.md",
     "LICENSE"
   ],
-  "workspaces": [
-    "web"
-  ],
   "scripts": {
     "build": "tsc",
-    "build:web": "npm run build -w web",
+    "build:web": "pnpm --filter dxpwise-web build",
+    "build:vercel": "pnpm run build && pnpm run build:web && pnpm run stage && pnpm run stage:kb",
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
     "db:migrate:local": "node --env-file=.env.local scripts/migrate.mjs",
     "stage": "node scripts/stage-web.mjs",
+    "stage:kb": "node scripts/stage-kb.mjs",
     "test": "vitest run",
-    "pretest:e2e": "npm run build",
+    "pretest:e2e": "pnpm run build",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:report": "playwright show-report",
-    "lint": "eslint src test",
+    "lint": "eslint src test api",
     "format": "prettier --write .",
-    "prepack": "npm run build && npm run build:web && npm run stage",
-    "typecheck": "tsc --noEmit"
+    "prepack": "pnpm run build && pnpm run build:web && pnpm run stage",
+    "typecheck": "tsc --project tsconfig.vercel.json"
   },
   "keywords": [
     "dxp",

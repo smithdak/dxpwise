@@ -7,7 +7,7 @@ const src = path.join(root, "web", "dist");
 const dest = path.join(root, "web-dist");
 
 if (!existsSync(src)) {
-  console.error("web/dist not found — run `npm run build -w web` first");
+  console.error("web/dist not found — run `pnpm run build:web` first");
   process.exit(1);
 }
 rmSync(dest, { recursive: true, force: true });

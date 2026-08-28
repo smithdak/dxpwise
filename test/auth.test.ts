@@ -37,9 +37,33 @@ describe("Clerk authorized parties", () => {
     ).toEqual(["https://app.dxpwise.com", "https://preview.dxpwise.com"]);
   });
 
-  it("requires an explicit allowlist in production", () => {
+  it("adds trusted Vercel deployment origins to the explicit production allowlist", () => {
+    expect(
+      resolveAuthorizedParties({
+        NODE_ENV: "production",
+        DXPWISE_AUTHORIZED_PARTIES: "https://dxpwise.vercel.app",
+        VERCEL_URL: "dxpwise-a1b2c3.vercel.app",
+        VERCEL_BRANCH_URL: "https://dxpwise-git-main.vercel.app/path",
+      }),
+    ).toEqual([
+      "https://dxpwise.vercel.app",
+      "https://dxpwise-a1b2c3.vercel.app",
+      "https://dxpwise-git-main.vercel.app",
+    ]);
+  });
+
+  it("accepts a trusted Vercel deployment origin without a redundant explicit allowlist", () => {
+    expect(
+      resolveAuthorizedParties({
+        NODE_ENV: "production",
+        VERCEL_URL: "dxpwise-a1b2c3.vercel.app",
+      }),
+    ).toEqual(["https://dxpwise-a1b2c3.vercel.app"]);
+  });
+
+  it("requires an authorized production origin when no trusted deployment origin is available", () => {
     expect(() => resolveAuthorizedParties({ NODE_ENV: "production" })).toThrow(
-      "DXPWISE_AUTHORIZED_PARTIES is required when Clerk runs in production",
+      "DXPWISE_AUTHORIZED_PARTIES or a trusted Vercel deployment origin is required when Clerk runs in production",
     );
   });
 });

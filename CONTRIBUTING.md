@@ -11,13 +11,13 @@ Thanks for helping build cited DXP tooling.
 ## Development
 
 ```bash
-npm ci
-npm test          # vitest
-npm exec playwright install --with-deps chromium # first browser-test setup
-npm run test:e2e  # isolated Chromium flow on ports 15180/18931
-npm run lint      # eslint
-npm run typecheck # tsc --noEmit
-npm run build     # dist/
+pnpm install --frozen-lockfile
+pnpm test          # vitest
+pnpm exec playwright install --with-deps chromium # first browser-test setup
+pnpm run test:e2e  # isolated Chromium flow on ports 15180/18931
+pnpm run lint      # eslint
+pnpm run typecheck # tsc --noEmit
+pnpm run build     # dist/
 ```
 
 On locked-down Linux hosts where Playwright cannot install apt packages, point

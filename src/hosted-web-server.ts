@@ -106,6 +106,10 @@ export interface WebServerOptions {
   port?: number;
   /** Optional bind address. Set this to 127.0.0.1 for local-only development. */
   host?: string;
+  /** Override the KB snapshot directory (used by bundled/serverless deployments). */
+  kbPath?: string;
+  /** Override the staged SPA directory (used by bundled/serverless deployments). */
+  webDistPath?: string;
   /** Local/server-managed agent. It is only used when durable BYOK mode is disabled. */
   agent?: WebAgent;
   /** `null` explicitly disables auto-discovery from Clerk environment variables. */
@@ -118,6 +122,8 @@ export interface WebServerOptions {
   /** Test/deployment seam; the default creates a provider-specific agent per request. */
   createByokAgent?: (input: ByokAgentInput) => WebAgent;
 }
+
+export type WebRequestHandler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
 interface HitJson {
   id: string;
@@ -274,11 +280,10 @@ async function serveStatic(
   }
 }
 
-export async function startWebServer(opts: WebServerOptions = {}): Promise<{
-  port: number;
-  close: () => void;
-}> {
-  const localPath = process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH;
+export async function createWebRequestHandler(
+  opts: WebServerOptions = {},
+): Promise<WebRequestHandler> {
+  const localPath = opts.kbPath ?? process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH;
   const ref =
     process.env.DXPWISE_KB_REF ??
     process.env.OPEN_DXP_KB_REF ??
@@ -291,7 +296,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
   }
   const index = new KbIndex(records);
   const agent = opts.agent;
-  const distDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "web-dist");
+  const distDir =
+    opts.webDistPath ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "web-dist");
   const authenticator =
     opts.authenticator === undefined
       ? createClerkAuthenticatorFromEnv()
@@ -311,8 +317,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
   let cipher = opts.cipher;
   const loginFails = new Map<string, { count: number; windowStart: number }>();
 
-  if (store && process.env.NODE_ENV === "production" && !authRequired) {
-    throw new Error("durable DXPwise mode requires Clerk or DXPWISE_WEB_PASSWORD in production");
+  if (process.env.NODE_ENV === "production" && !authenticator) {
+    throw new Error("Clerk authentication is required in production");
   }
 
   function getCipher(): CredentialCipher {
@@ -477,12 +483,11 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
           connection.scope === "user" &&
           connection.ownerUserId === scope.userId,
       ) ??
-      active.find(
-        (connection) => connection.isDefault && connection.scope === "workspace",
-      ) ??
+      active.find((connection) => connection.isDefault && connection.scope === "workspace") ??
       active.find(
         (connection) => connection.scope === "user" && connection.ownerUserId === scope.userId,
-      ) ?? active.find((connection) => connection.scope === "workspace")
+      ) ??
+      active.find((connection) => connection.scope === "workspace")
     );
   }
 
@@ -511,7 +516,8 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
         connection = await currentConnection(scope);
       } catch (error) {
         persistenceHealthy = false;
-        const message = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
+        const message =
+          error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
         console.error(`[dxpwise] persistence readiness check failed: ${message}`);
       }
     }
@@ -805,11 +811,7 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
         return;
       }
       if (req.method === "PUT") {
-        await respondJson(
-          res,
-          200,
-          await saveApiKey(scope, "openrouter", await readJsonBody(req)),
-        );
+        await respondJson(res, 200, await saveApiKey(scope, "openrouter", await readJsonBody(req)));
         return;
       }
       if (req.method === "DELETE") {
@@ -879,7 +881,11 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
       );
     }
     const stored = await store.getProviderConnectionForUse(scope, connection.id);
-    if (!stored) throw new HttpError(409, `Reconnect ${PROVIDER_LABELS[connection.provider]} before asking a question.`);
+    if (!stored)
+      throw new HttpError(
+        409,
+        `Reconnect ${PROVIDER_LABELS[connection.provider]} before asking a question.`,
+      );
     const apiKey = getCipher().decrypt(stored.encryptedSecret, connectionSecretContext(stored));
     const requestedModel =
       body.model === undefined
@@ -1078,29 +1084,42 @@ export async function startWebServer(opts: WebServerOptions = {}): Promise<{
     }
     const served = await serveStatic(res, distDir, pathname);
     if (!served) {
-      await respondText(res, 404, "web UI not built — run `npm run build -w web` and reinstall");
+      await respondText(res, 404, "web UI not built — run `pnpm run build:web` and reinstall");
     }
   }
 
-  const port = opts.port ?? 8930;
-  const server = createServer((req, res) => {
-    handle(req, res).catch((error: unknown) => {
+  return async (req, res) => {
+    try {
+      await handle(req, res);
+    } catch (error: unknown) {
       if (res.headersSent) {
         res.end();
         return;
       }
       const mapped = publicHttpError(error);
       if (req.url?.startsWith("/api/")) {
-        void respondJson(res, mapped.status, { error: mapped.message });
+        await respondJson(res, mapped.status, { error: mapped.message });
       } else {
-        void respondText(res, mapped.status, mapped.message);
+        await respondText(res, mapped.status, mapped.message);
       }
-    });
+    }
+  };
+}
+
+export async function startWebServer(opts: WebServerOptions = {}): Promise<{
+  port: number;
+  close: () => void;
+}> {
+  const requestHandler = await createWebRequestHandler(opts);
+  const port = opts.port ?? 8930;
+  const host = opts.host ?? "127.0.0.1";
+  const server = createServer((req, res) => {
+    void requestHandler(req, res);
   });
 
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, opts.host, () => {
+    server.listen(port, host, () => {
       server.off("error", reject);
       const address = server.address();
       const boundPort = typeof address === "object" && address ? address.port : port;
@@ -1238,7 +1257,10 @@ function publicHttpError(error: unknown): { status: number; message: string } {
       return { status: 400, message: error.message };
     }
     if (error.status === 401 || error.status === 403) {
-      return { status: 400, message: `${PROVIDER_LABELS[error.provider]} rejected that credential.` };
+      return {
+        status: 400,
+        message: `${PROVIDER_LABELS[error.provider]} rejected that credential.`,
+      };
     }
     return {
       status: 502,

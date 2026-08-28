@@ -9,14 +9,14 @@ The source currently remains at the legacy repository path [`smithdak/open-dxp`]
 ## Install
 
 ```bash
-npm install -g dxpwise   # once published
+pnpm add --global dxpwise   # once published
 ```
 
 From source:
 
 ```bash
 git clone https://github.com/smithdak/open-dxp # current repository path
-cd open-dxp && npm ci && npm run build
+cd open-dxp && pnpm install --frozen-lockfile && pnpm run build
 node dist/cli.js --help
 ```
 
@@ -49,58 +49,88 @@ Every result carries its record ID, platform **and version track**, confidence, 
 
 Environment: `DXPWISE_KB_REF` overrides the default pinned ref · `DXPWISE_GITHUB_TOKEN` / `GITHUB_TOKEN` authenticates KB fetches · `DXPWISE_KB_PATH` points at a local dxp-kb checkout instead of the cache. Legacy `OPEN_DXP_*` names remain accepted during the rename transition.
 
-## Web interface
+## Hosted web application
+
+DXPwise is a hosted workspace. The landing page is public, account creation is
+free, and Search, Ask, and Settings unlock only after Clerk verifies the user's
+session and the API accepts the same identity. Production fails closed when
+Clerk is missing or unavailable; there is no anonymous or passphrase-backed
+production workspace.
+
+The web UI combines the review queue with saved, cited conversations. Every
+search row carries its op ID, exact version track, confidence stamp, and ringed
+`as_of` date; expanding a row reveals the vendor sources. Filters and query live
+in the URL, so any authenticated search is a permalink within the user's
+workspace. Addressable `/ask/:chatId` threads and account Settings support
+OpenRouter, OpenAI, and Anthropic connections.
+
+For engineering verification only, the app can be previewed on loopback. This
+is not a supported self-hosted deployment:
 
 ```bash
-npm run build:web   # build the SPA (web/ workspace)
-npm run stage       # stage it for the CLI server
-dxpwise web        # http://localhost:8930
+pnpm run build:web   # build the SPA (web/ workspace)
+pnpm run stage       # stage it for the CLI server
+dxpwise web --host 127.0.0.1
 ```
 
-The web UI combines the review queue with saved, cited conversations. Every search row carries its op ID, exact version track, confidence stamp, and ringed `as_of` date; expanding a row reveals the vendor sources. Filters and query live in the URL, so any search is a permalink. Hosted mode adds addressable `/ask/:chatId` threads and account Settings for OpenRouter, OpenAI, and Anthropic. The JSON API includes `GET /api/search`, `GET /api/status`, `GET /api/chats`, `GET /api/chats/:id`, `POST /api/ask`, and authenticated `/api/settings/providers` routes for encrypted connections and live model catalogs. The original OpenRouter routes remain compatibility aliases.
-
-`/` serves a public landing page; the queue lives at `/search` and `/ask`. Set `DXPWISE_WEB_PASSWORD` to gate the queue with a passphrase: feature APIs then require the HMAC-signed session cookie issued by `POST /api/auth/login` (7-day expiry, in-memory lockout after 5 failed attempts per IP). The legacy `OPEN_DXP_WEB_PASSWORD` alias remains accepted. Unset, the queue is open — the intended mode for local use.
-
-For a hosted demo, the included `Dockerfile` accepts the private KB token as a BuildKit secret, never as a build argument or image environment variable:
-
-```bash
-docker build \
-  --secret id=dxpwise_kb_token,env=DXPWISE_GITHUB_TOKEN \
-  --build-arg VITE_CLERK_PUBLISHABLE_KEY="$VITE_CLERK_PUBLISHABLE_KEY" \
-  --build-arg DXPWISE_KB_REF="${DXPWISE_KB_REF:-3452acb091f0100a120cd15a30c3dc078080322c}" \
-  -t dxpwise .
-```
-
-Without the secret, mount a prepared snapshot at `/root/.cache/dxpwise/kb`. Supply Clerk, Postgres, credential-encryption, and Stripe secrets only at container runtime.
+The JSON API includes `GET /api/search`, `GET /api/status`, `GET /api/chats`,
+`GET /api/chats/:id`, `POST /api/ask`, and
+`/api/settings/providers` routes. Capability endpoints require a valid hosted
+identity. The included container build is deployment infrastructure, not a
+customer-facing local install path; supply identity, database, encryption, and
+billing secrets only through the hosting platform's secret manager.
 
 ## Hosted application foundation
 
 The hosted architecture keeps identity, durable product data, and model credentials separate:
 
-| Boundary                   | System of record           | Responsibility                                                                              |
-| -------------------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
-| Identity and organizations | Clerk                      | Sign-in, sessions, memberships, roles                                                       |
-| Product data               | Postgres via Drizzle       | Chats, messages, assessments, workspaces, generation and billing records                    |
+| Boundary                   | System of record           | Responsibility                                                                                             |
+| -------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Identity and organizations | Clerk                      | Sign-in, sessions, memberships, roles                                                                      |
+| Product data               | Postgres via Drizzle       | Chats, messages, assessments, workspaces, generation and billing records                                   |
 | Provider access            | Encrypted database records | OpenRouter OAuth plus OpenRouter, OpenAI, and Anthropic BYOK; plaintext exists only for a provider request |
-| Billing                    | Stripe                     | Customers and subscriptions synchronized through verified, idempotent webhooks              |
+| Billing                    | Stripe                     | Customers and subscriptions synchronized through verified, idempotent webhooks                             |
 
-Local setup:
+Development setup (loopback only):
 
 ```bash
 cp .env.example .env.local
 cp web/.env.example web/.env.local
-npm ci
-npm run db:check
-npm run db:migrate:local
-npm run build && npm run build:web && npm run stage
-node --env-file=.env.local dist/cli.js web
+pnpm install --frozen-lockfile
+pnpm run db:check
+pnpm run db:migrate:local
+pnpm run build && pnpm run build:web && pnpm run stage
+node --env-file=.env.local dist/cli.js web --host 127.0.0.1
 ```
 
-Generate each credential-encryption value with `openssl rand -base64 32` and save it directly in a secret manager or ignored `.env.local`; never commit the output. Vite loads `web/.env.local`, while standalone Node and Drizzle commands need the environment supplied explicitly. Production should use deployment-platform secrets and run `npm run db:migrate` with `DATABASE_URL` already present.
+### Vercel deployment
+
+The root Vercel project builds the Vite app as static output and sends `/api/*`
+requests to a Node function. The build also stages the pinned public KB snapshot,
+so the search experience deploys without a secret:
+
+```bash
+pnpm install --frozen-lockfile
+pnpm run build:vercel
+vercel link
+vercel --prod
+```
+
+Connect a claimed Clerk production application and supply its live
+`CLERK_SECRET_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`. Set
+`DXPWISE_AUTHORIZED_PARTIES` to the canonical HTTPS origin on a domain you own
+(for example, `https://app.dxpwise.com`). For local Vite-only development, use
+development-tier Clerk keys. Add
+`DATABASE_URL`, credential-encryption keys, and run
+`pnpm run db:migrate` before enabling durable chats and per-user provider
+connections. Production refuses anonymous capability access even when optional
+storage or provider configuration is unavailable.
+
+Generate each credential-encryption value with `openssl rand -base64 32` and save it directly in a secret manager or ignored `.env.local`; never commit the output. Vite loads `web/.env.local`, while standalone Node and Drizzle commands need the environment supplied explicitly. Production should use deployment-platform secrets and run `pnpm run db:migrate` with `DATABASE_URL` already present.
 
 The rollout is intentionally staged:
 
-1. The cited CLI/search/Ask core remains usable without hosted accounts.
+1. The cited CLI remains a separate developer tool; the web product requires a hosted account.
 2. Clerk verification, personal/organization workspaces, encrypted multi-provider connections, durable provider/model defaults, and saved cited chats are wired through the API and UI with cross-user isolation coverage.
 3. Team administration, assessment workflows, Stripe checkout/webhooks, entitlements, and operational rate limiting remain later product surfaces; placeholder variables do not make those features production-active.
 

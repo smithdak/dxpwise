@@ -190,20 +190,6 @@ export async function fetchAsk(input: {
   return body as AskResponse;
 }
 
-export async function login(password: string): Promise<void> {
-  const res = await apiFetch("/api/auth/login", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
-  const body = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new Error(body.error ?? `sign-in failed (${res.status})`);
-}
-
-export async function logout(): Promise<void> {
-  await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-}
-
 async function apiJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await apiFetch(path, init);
   const body = (await res.json().catch(() => ({}))) as T & { error?: string };
@@ -259,9 +245,7 @@ export async function disconnectProvider(connectionId: string): Promise<void> {
   }
 }
 
-export async function fetchProviderModels(
-  connectionId: string,
-): Promise<ProviderModelsResponse> {
+export async function fetchProviderModels(connectionId: string): Promise<ProviderModelsResponse> {
   return apiJson(`/api/settings/providers/${encodeURIComponent(connectionId)}/models`);
 }
 
