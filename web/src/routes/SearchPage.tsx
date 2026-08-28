@@ -191,7 +191,7 @@ export function SearchPage({ params, onParams }: SearchPageProps) {
         )}
       </form>
 
-      <main id="main-content" className="queue-wrap" tabIndex={-1} aria-busy={results.isFetching}>
+      <main id="main-content" className="v1-page queue-wrap" tabIndex={-1} aria-busy={results.isFetching}>
         <h1 className="sr-only">Search the DXPwise knowledge base</h1>
         {results.isPending && <SkeletonRows />}
 
@@ -305,9 +305,10 @@ function ResultRow({
         <div className="row-detail-inner">
           {hit.summary && <p className="row-summary">{hit.summary}</p>}
           {hit.source_urls.length > 0 && (
-            <ol className="source-list">
+            <ol className="v1-sources source-list">
+              <h3 className="sr-only">Vendor sources</h3>
               {hit.source_urls.map((url, i) => (
-                <li key={url}>
+                <li key={url} className="source-list-item">
                   <a href={url} target="_blank" rel="noreferrer">
                     [{i + 1}] {displayUrls[i]}
                   </a>

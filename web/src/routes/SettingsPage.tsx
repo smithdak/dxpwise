@@ -158,8 +158,8 @@ export function SettingsPage({
   const oauthError = connectError ?? (exchangeCode.error as Error | null)?.message ?? null;
 
   return (
-    <main id="main-content" className="settings-wrap" tabIndex={-1}>
-      <div className="settings-heading">
+    <main id="main-content" className="v1-page settings-wrap" tabIndex={-1}>
+      <div className="v1-top settings-heading">
         <div>
           <h1>AI providers</h1>
           <p>Bring your own account, then choose the provider and model for each answer.</p>
@@ -221,10 +221,10 @@ export function SettingsPage({
         </div>
       ) : null}
 
-      <p className="settings-footnote">
+      <div className="v1-footer settings-footnote">
         Keys are encrypted on the server and are never returned to this browser. DXPwise only sends
         them to the provider you select.
-      </p>
+      </div>
     </main>
   );
 }
@@ -348,7 +348,7 @@ function ProviderCard({
   );
 
   return (
-    <section className="settings-panel provider-card" aria-labelledby={`${provider.id}-heading`}>
+    <section className="settings-panel provider-card v1-msg" aria-labelledby={`${provider.id}-heading`}>
       <div className="provider-heading">
         <div>
           <h2 id={`${provider.id}-heading`}>{provider.name}</h2>

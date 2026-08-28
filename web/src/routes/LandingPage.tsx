@@ -79,8 +79,8 @@ export function LandingPage({
           </dl>
         </div>
 
-        <section className="landing-evidence" aria-labelledby="workspace-preview-heading">
-          <header className="landing-evidence-heading">
+        <section className="landing-evidence v1-msg" aria-labelledby="workspace-preview-heading">
+          <header className="v1-top landing-evidence-heading">
             <h2 id="workspace-preview-heading">Your private evidence workspace</h2>
             <span className={`landing-live-status ${signedIn ? "" : "is-locked"}`}>
               {signedIn ? "account verified" : "sign-in required"}
@@ -104,7 +104,7 @@ export function LandingPage({
               <p>Saved threads and provider connections remain inside your verified workspace.</p>
             </li>
           </ol>
-          <footer className="landing-evidence-footer mono">
+          <footer className="v1-footer landing-evidence-footer mono">
             <span>account-scoped</span>
             <span>Search · Ask · Settings</span>
           </footer>

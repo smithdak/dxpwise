@@ -168,11 +168,9 @@ export function AskPage({
         />
       ) : null}
 
-      <section className="ask-wrap" aria-labelledby="thread-heading">
-        <header className="thread-heading">
-          <div>
-            <h1 id="thread-heading">{thread.data?.chat.title ?? "Ask DXPwise"}</h1>
-          </div>
+      <section className="v1-page ask-wrap" aria-labelledby="thread-heading">
+        <header className="v1-top thread-heading">
+          <h1 id="thread-heading">{thread.data?.chat.title ?? "Ask DXPwise"}</h1>
           {persistenceAvailable && chatId ? (
             <span className="mono thread-id" title={chatId}>
               {chatId.slice(0, 8)}
@@ -391,7 +389,7 @@ function ChatHistory({
 function UserMessage({ content, pending = false }: { content: string; pending?: boolean }) {
   return (
     <article className={`chat-message chat-message-user ${pending ? "is-pending" : ""}`}>
-      <p className="message-label">You</p>
+      <span className="message-label v1-label user">You</span>
       <p>{content}</p>
     </article>
   );
@@ -434,18 +432,21 @@ function formatChatDate(value: string): string {
 function AnswerPanel({ result }: { result: AskResponse }) {
   const parts = renderAnswerWithMarkers(result.answer);
   return (
-    <article className="answer">
+    <article className="answer v1-msg assistant">
+      <span className="message-label v1-label">Assistant</span>
       <div className="answer-body">{parts}</div>
       {result.sources.length > 0 && (
-        <footer className="answer-sources">
-          <h2>Sources · dxp-kb</h2>
+        <footer className="v1-sources answer-sources">
+          <h3>Sources · dxp-kb</h3>
           <ol>
             {result.sources.map((s) => (
               <li key={s.id}>
+                <span className={`v1-stamp ${s.confidence === "high" ? "high" : s.confidence === "medium" ? "medium" : "unknown"}`}>
+                  {s.confidence === "high" ? "HIGH" : s.confidence === "medium" ? "MED" : "—"}
+                </span>
                 <span className="mono source-id">{s.id}</span>
                 <span className="mono source-where">
                   {s.where}
-                  {s.confidence ? ` · ${s.confidence}` : ""}
                   {s.asOf ? ` · as_of ${s.asOf}` : ""}
                 </span>
                 <ul className="source-urls">

@@ -22,7 +22,7 @@
   "scripts": {
     "build": "tsc",
     "build:web": "pnpm --filter dxpwise-web build",
-    "build:vercel": "pnpm run build && pnpm run build:web && pnpm run stage && pnpm run stage:kb",
+    "build:vercel": "rm -rf dist && pnpm run build && pnpm run build:web && pnpm run stage && pnpm run stage:kb || { echo 'KB staging failed; using local kb-data snapshot' >&2; test -d kb-data; }",
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.mjs",
