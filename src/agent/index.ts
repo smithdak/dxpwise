@@ -1,6 +1,9 @@
 import { loadKb } from "../kb/load.js";
+import { loadKbFromDb } from "../kb/db-load.js";
+import { getDatabase } from "../db/client.js";
 import { KbIndex } from "../kb/index.js";
 import { readCachedRef } from "../kb/fetch.js";
+import type { IndexedRecord } from "../kb/validate.js";
 import { DEFAULT_KB_REF, kbCacheDir } from "../config.js";
 import { AnthropicProvider } from "./providers/anthropic.js";
 import { OpenAICompatibleProvider, resolveOpenAIBase } from "./providers/openai.js";
@@ -181,15 +184,28 @@ export interface AgentAvailability {
   model?: string;
 }
 export async function loadAgentContext(): Promise<AgentContext> {
-  const ref =
-    process.env.DXPWISE_KB_REF ??
-    process.env.OPEN_DXP_KB_REF ??
-    (await readCachedRef()) ??
-    DEFAULT_KB_REF;
-  const dir = process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH ?? kbCacheDir(ref);
-  const { records } = await loadKb(dir);
+  const db = getDatabase();
+  const explicitPath = process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH;
+  let records: IndexedRecord[];
+  let ref: string;
+  let dir: string;
+  if (db && !explicitPath) {
+    const loaded = await loadKbFromDb();
+    records = loaded.records;
+    ref = process.env.DXPWISE_KB_REF ?? process.env.OPEN_DXP_KB_REF ?? "db";
+    dir = "db";
+  } else {
+    ref =
+      process.env.DXPWISE_KB_REF ??
+      process.env.OPEN_DXP_KB_REF ??
+      (await readCachedRef()) ??
+      DEFAULT_KB_REF;
+    dir = explicitPath ?? kbCacheDir(ref);
+    const loaded = await loadKb(dir);
+    records = loaded.records;
+  }
   if (records.length === 0) {
-    throw new Error("no KB records — run `dxpwise kb update` first");
+    throw new Error("no KB records — run `node scripts/seed-kb.mjs` or `dxpwise kb update`");
   }
   const index = new KbIndex(records);
   return { index, records, kbRef: ref, kbRoot: dir };

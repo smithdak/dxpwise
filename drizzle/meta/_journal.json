@@ -15,6 +15,13 @@
       "when": 1787746208767,
       "tag": "0001_wide_maverick",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787944885287,
+      "tag": "0002_kb_records_table",
+      "breakpoints": true
     }
   ]
 }

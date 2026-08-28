@@ -45,7 +45,10 @@ import { createPostgresStore } from "./db/index.js";
 import { readCachedRef } from "./kb/fetch.js";
 import { KbIndex } from "./kb/index.js";
 import { loadKb } from "./kb/load.js";
+import { loadKbFromDb } from "./kb/db-load.js";
+import { getDatabase } from "./db/client.js";
 import type { IndexedRecord } from "./kb/validate.js";
+import type { LoadStats } from "./kb/load.js";
 
 interface WebAskResult {
   question: string;
@@ -284,15 +287,31 @@ export async function createWebRequestHandler(
   opts: WebServerOptions = {},
 ): Promise<WebRequestHandler> {
   const localPath = opts.kbPath ?? process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH;
-  const ref =
-    process.env.DXPWISE_KB_REF ??
-    process.env.OPEN_DXP_KB_REF ??
-    (await readCachedRef()) ??
-    DEFAULT_KB_REF;
-  const dir = resolveKbDir(localPath, ref);
-  const { records, stats } = await loadKb(dir);
+  let records: IndexedRecord[];
+  let stats: LoadStats;
+  let ref: string;
+  let dir: string;
+
+  const db = getDatabase();
+  if (db && !localPath) {
+    const loaded = await loadKbFromDb();
+    records = loaded.records;
+    stats = loaded.stats;
+    ref = process.env.DXPWISE_KB_REF ?? process.env.OPEN_DXP_KB_REF ?? "db";
+    dir = "db";
+  } else {
+    ref =
+      process.env.DXPWISE_KB_REF ??
+      process.env.OPEN_DXP_KB_REF ??
+      (await readCachedRef()) ??
+      DEFAULT_KB_REF;
+    dir = resolveKbDir(localPath, ref);
+    const loaded = await loadKb(dir);
+    records = loaded.records;
+    stats = loaded.stats;
+  }
   if (records.length === 0) {
-    throw new Error(`no KB records at ${dir} — run \`dxpwise kb update\` first`);
+    throw new Error("no KB records — run `node scripts/seed-kb.mjs` or `dxpwise kb update`");
   }
   const index = new KbIndex(records);
   const agent = opts.agent;

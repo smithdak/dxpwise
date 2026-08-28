@@ -519,3 +519,28 @@ export const webhookEvents = pgTable(
     ),
   ],
 );
+
+export const kbRecords = pgTable(
+  "kb_records",
+  {
+    id: text("id").primaryKey(),
+    qualifiedId: text("qualified_id").notNull().unique(),
+    kind: text("kind").notNull(),
+    platform: text("platform"),
+    platformVersion: text("platform_version"),
+    family: text("family"),
+    title: text("title"),
+    summary: text("summary"),
+    text: text("text").notNull(),
+    sourceUrls: jsonb("source_urls").$type<string[]>().notNull(),
+    asOf: text("as_of"),
+    confidence: text("confidence"),
+    filePath: text("file_path").notNull(),
+    createdAt: time("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("kb_records_kind_idx").on(table.kind),
+    index("kb_records_platform_version_idx").on(table.platform, table.platformVersion),
+    check("kb_records_kind_check", sql`${table.kind} in ('op', 'work')`),
+  ],
+);
