@@ -128,6 +128,18 @@ storage or provider configuration is unavailable.
 
 Generate each credential-encryption value with `openssl rand -base64 32` and save it directly in a secret manager or ignored `.env.local`; never commit the output. Vite loads `web/.env.local`, while standalone Node and Drizzle commands need the environment supplied explicitly. Production should use deployment-platform secrets and run `pnpm run db:migrate` with `DATABASE_URL` already present.
 
+When `DATABASE_URL` is set and `DXPWISE_KB_PATH` is not, the server and `dxpwise ask` load KB records from the `kb_records` table instead of the filesystem. The seed script replaces the table in one transaction with the records that the filesystem loader accepts from `kb-data/`. Run it after each migration that changes `kb_records` and after each KB snapshot change, with `DATABASE_URL` or `DATABASE_URL_UNPOOLED` present:
+
+```bash
+pnpm run build
+node scripts/stage-kb.mjs      # copy the pinned KB snapshot to kb-data/
+node scripts/verify-seed.mjs   # dry run: row counts and rejected files, no database connection
+pnpm run db:migrate
+node scripts/seed-kb.mjs
+```
+
+The server refuses to start in this mode when a row has no `raw` record or no `bare_id`, because `get_op` could not return that record.
+
 The rollout is intentionally staged:
 
 1. The cited CLI remains a separate developer tool; the web product requires a hosted account.

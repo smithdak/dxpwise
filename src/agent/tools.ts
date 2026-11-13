@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { IndexedRecord } from "../kb/validate.js";
 import type { KbIndex, SearchFilters } from "../kb/index.js";
 import type { ToolResult, ToolSpec } from "./types.js";
@@ -8,7 +6,6 @@ export interface AgentContext {
   index: KbIndex;
   records: IndexedRecord[];
   kbRef: string;
-  kbRoot: string;
 }
 
 export function toolSpecs(): ToolSpec[] {
@@ -152,18 +149,7 @@ export async function executeTool(
             isError: true,
           };
         }
-        const record = candidates[0];
-        try {
-          const raw = await readFile(path.join(ctx.kbRoot, record.filePath), "utf8");
-          return { id: "", name, content: raw };
-        } catch (err) {
-          return {
-            id: "",
-            name,
-            content: `record ${record.qualifiedId} found in index but its file (${record.filePath}) could not be read: ${(err as Error).message}`,
-            isError: true,
-          };
-        }
+        return { id: "", name, content: JSON.stringify(candidates[0].raw, null, 2) };
       }
       case "list_platforms": {
         const platforms = new Map<string, Set<string>>();

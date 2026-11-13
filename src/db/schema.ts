@@ -523,8 +523,12 @@ export const webhookEvents = pgTable(
 export const kbRecords = pgTable(
   "kb_records",
   {
+    // Primary key: the qualified ID, same value as qualified_id.
     id: text("id").primaryKey(),
     qualifiedId: text("qualified_id").notNull().unique(),
+    // IndexedRecord.id: op_id for ops, category/slug for work. Not unique across version tracks.
+    // Nullable only so the column can be added to a populated table; the loader rejects null.
+    bareId: text("bare_id"),
     kind: text("kind").notNull(),
     platform: text("platform"),
     platformVersion: text("platform_version"),
@@ -536,6 +540,8 @@ export const kbRecords = pgTable(
     asOf: text("as_of"),
     confidence: text("confidence"),
     filePath: text("file_path").notNull(),
+    // The complete source record. Nullable for the same reason as bare_id.
+    raw: jsonb("raw").$type<Record<string, unknown>>(),
     createdAt: time("created_at").notNull().defaultNow(),
   },
   (table) => [

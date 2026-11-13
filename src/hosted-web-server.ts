@@ -290,7 +290,6 @@ export async function createWebRequestHandler(
   let records: IndexedRecord[];
   let stats: LoadStats;
   let ref: string;
-  let dir: string;
 
   const db = getDatabase();
   if (db && !localPath) {
@@ -298,15 +297,13 @@ export async function createWebRequestHandler(
     records = loaded.records;
     stats = loaded.stats;
     ref = process.env.DXPWISE_KB_REF ?? process.env.OPEN_DXP_KB_REF ?? "db";
-    dir = "db";
   } else {
     ref =
       process.env.DXPWISE_KB_REF ??
       process.env.OPEN_DXP_KB_REF ??
       (await readCachedRef()) ??
       DEFAULT_KB_REF;
-    dir = resolveKbDir(localPath, ref);
-    const loaded = await loadKb(dir);
+    const loaded = await loadKb(resolveKbDir(localPath, ref));
     records = loaded.records;
     stats = loaded.stats;
   }
@@ -379,7 +376,7 @@ export async function createWebRequestHandler(
               "openrouter",
             )
           : new OpenAICompatibleProvider(input.model, input.apiKey);
-    return createAgent({ index, records, kbRef: ref, kbRoot: dir }, provider) satisfies Agent;
+    return createAgent({ index, records, kbRef: ref }, provider) satisfies Agent;
   }
 
   function signSession(expiresAtMs: number): string {

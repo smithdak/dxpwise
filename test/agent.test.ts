@@ -1,20 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { loadKb } from "../src/kb/load.js";
+import { rowToRecord } from "../src/kb/db-rows.js";
 import { KbIndex } from "../src/kb/index.js";
 import type { Provider, ProviderTurn, ToolSpec } from "../src/agent/types.js";
 import { ProviderError } from "../src/agent/types.js";
 import { createAgent } from "../src/agent/index.js";
 import { runAgentLoop } from "../src/agent/loop.js";
 import { executeTool, toolSpecs, type AgentContext } from "../src/agent/tools.js";
-
-const FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures");
+import { verifyCitations } from "../src/agent/citations.js";
+import { DB_ONLY_RAW, FIXTURE_ROOT, fixtureDbRows } from "./kb-db-rows.js";
 
 async function fixtureContext(): Promise<AgentContext> {
   const { records } = await loadKb(FIXTURE_ROOT);
   const index = new KbIndex(records);
-  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c", kbRoot: FIXTURE_ROOT };
+  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c" };
 }
+
+/** A context built only from kb_records rows. Nothing in it points at the filesystem. */
+async function databaseContext(): Promise<AgentContext> {
+  const records = (await fixtureDbRows()).map(rowToRecord);
+  return { index: new KbIndex(records), records, kbRef: "db" };
+}
+
+const MODES = [
+  ["filesystem", fixtureContext],
+  ["database", databaseContext],
+] as const;
 
 class ScriptedProvider implements Provider {
   readonly name = "mock";
@@ -280,5 +293,88 @@ describe("agent loop with a scripted provider (the M2 gate)", () => {
     const result = await executeTool(ctx, "get_op", { id: "OP-FAKE-999" });
     expect(result.isError).toBe(true);
     expect(result.content).toMatch(/NO RECORD matching/);
+  });
+});
+
+describe("get_op record source", () => {
+  it("returns the complete record JSON, including numeric and boolean fields, from database rows", async () => {
+    const ctx = await databaseContext();
+    const result = await executeTool(ctx, "get_op", { id: "acme/v1/OP-LIM-001" });
+
+    expect(result.isError).toBeUndefined();
+    const record = JSON.parse(result.content) as typeof DB_ONLY_RAW;
+    expect(record).toEqual(DB_ONLY_RAW);
+    expect(record.limits.max_batch_size).toBe(500);
+    expect(record.limits.requests_per_minute).toBe(12.5);
+    expect(record.limits.hard_limit).toBe(true);
+    expect(record.retry_delays_seconds).toEqual([1, 2, 4]);
+    expect(record.deprecated).toBe(false);
+  });
+
+  it("returns the same record content in database mode as the file holds on disk", async () => {
+    const fromFiles = await fixtureContext();
+    const fromRows = await databaseContext();
+    expect(fromFiles.records.length).toBeGreaterThan(0);
+
+    for (const record of fromFiles.records) {
+      const onDisk = JSON.parse(
+        await readFile(path.join(FIXTURE_ROOT, record.filePath), "utf8"),
+      ) as unknown;
+      for (const ctx of [fromFiles, fromRows]) {
+        const result = await executeTool(ctx, "get_op", { id: record.qualifiedId });
+        expect(result.isError).toBeUndefined();
+        expect(JSON.parse(result.content)).toEqual(onDisk);
+      }
+    }
+  });
+
+  it("keeps the nested numeric fields of a work record in both modes", async () => {
+    for (const [, context] of MODES) {
+      const result = await executeTool(await context(), "get_op", {
+        id: "agency/playbooks/discovery-assessment",
+      });
+      expect(result.isError).toBeUndefined();
+      expect(JSON.parse(result.content)).toMatchObject({
+        duration_range: { min_weeks: 2, max_weeks: 6 },
+      });
+    }
+  });
+
+  it.each(MODES)("resolves a bare ID with platform and version in %s mode", async (_mode, context) => {
+    const ctx = await context();
+    const byTrack = await executeTool(ctx, "get_op", {
+      id: "OP-MIG-004",
+      platform: "optimizely",
+      version: "cms-12",
+    });
+    expect(byTrack.isError).toBeUndefined();
+    expect(JSON.parse(byTrack.content)).toMatchObject({
+      op_id: "OP-MIG-004",
+      platform: "optimizely",
+      platform_version: "cms-12",
+    });
+
+    const unique = await executeTool(ctx, "get_op", { id: "OP-CNT-002" });
+    expect(unique.isError).toBeUndefined();
+    expect(JSON.parse(unique.content)).toMatchObject({ op_id: "OP-CNT-002", platform: "umbraco" });
+
+    const ambiguous = await executeTool(ctx, "get_op", { id: "OP-MIG-004" });
+    expect(ambiguous.isError).toBe(true);
+    expect(ambiguous.content).toMatch(/AMBIGUOUS/);
+  });
+
+  it.each(MODES)("verifies bare and qualified citations the same way in %s mode", async (_mode, context) => {
+    const ctx = await context();
+    const report = verifyCitations(
+      "Unique [OP-CNT-002], qualified [sitecore/xm-cloud/OP-MIG-004], collision [OP-MIG-004], work [agency/playbooks/discovery-assessment].",
+      ctx.records,
+    );
+    expect(report.valid).toEqual([
+      "OP-CNT-002",
+      "sitecore/xm-cloud/OP-MIG-004",
+      "agency/playbooks/discovery-assessment",
+    ]);
+    expect(report.ambiguous).toEqual(["OP-MIG-004"]);
+    expect(report.invalid).toEqual([]);
   });
 });

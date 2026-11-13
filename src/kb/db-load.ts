@@ -1,16 +1,7 @@
 import { getDatabase } from "../db/client.js";
 import { kbRecords } from "../db/schema.js";
-import { IndexedRecord } from "./validate.js";
-
-export interface LoadedKb {
-  records: IndexedRecord[];
-  stats: {
-    files: number;
-    ops: number;
-    work: number;
-    rejected: { file: string; reason: string }[];
-  };
-}
+import { rowToRecord } from "./db-rows.js";
+import type { LoadedKb } from "./load.js";
 
 export async function loadKbFromDb(): Promise<LoadedKb> {
   const db = getDatabase();
@@ -21,21 +12,7 @@ export async function loadKbFromDb(): Promise<LoadedKb> {
     throw new Error("no KB records in database — run `node scripts/seed-kb.mjs` first");
   }
 
-  const records: IndexedRecord[] = rows.map((row) => ({
-    id: row.id,
-    qualifiedId: row.qualifiedId,
-    kind: row.kind === "work" ? "work" : "op",
-    platform: row.platform ?? undefined,
-    platformVersion: row.platformVersion ?? undefined,
-    family: row.family ?? undefined,
-    title: row.title ?? undefined,
-    summary: row.summary ?? undefined,
-    text: row.text,
-    sourceUrls: row.sourceUrls,
-    asOf: row.asOf ?? undefined,
-    confidence: row.confidence ?? undefined,
-    filePath: row.filePath,
-  }));
+  const records = rows.map(rowToRecord);
 
   return {
     records,

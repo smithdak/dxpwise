@@ -120,6 +120,7 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
       asOf: typeof r.as_of === "string" ? r.as_of : undefined,
       confidence: typeof r.confidence === "string" ? r.confidence : undefined,
       filePath: rel,
+      raw: r,
     });
   }
 
@@ -157,6 +158,7 @@ export async function loadKb(rootDir: string): Promise<LoadedKb> {
       asOf: typeof r.as_of === "string" ? r.as_of : undefined,
       confidence: typeof r.confidence === "string" ? r.confidence : undefined,
       filePath: path.relative(rootDir, file),
+      raw: r,
     });
   }
 

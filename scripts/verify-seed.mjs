@@ -1,46 +1,21 @@
-import { readdir, readFile } from "node:fs/promises";
+// Dry run for scripts/seed-kb.mjs: builds the kb_records rows from kb-data/ and reports
+// what the seed would write. Does not connect to a database.
+// Prerequisites: `pnpm run build` and `node scripts/stage-kb.mjs`.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SKIP_DIRS = new Set(["unmapped", "gold", "prompts", ".git", ".github"]);
+import { loadSeedRows } from "../dist/kb/db-seed.js";
+
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "kb-data");
 
-async function walkJsonFiles(dir) {
-  let out = [];
-  let entries;
-  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (SKIP_DIRS.has(e.name)) continue;
-      out = out.concat(await walkJsonFiles(full));
-    } else if (e.isFile() && e.name.endsWith(".json")) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-let opCount = 0;
-let workCount = 0;
-let rejectCount = 0;
-const rejections = [];
-const platformDir = path.join(root, "platforms");
-for (const file of await walkJsonFiles(platformDir)) {
-  let raw;
-  try { raw = JSON.parse(await readFile(file, "utf8")); } catch (e) { rejectCount++; rejections.push({file, reason: e.message}); continue; }
-  if (typeof raw.op_id !== "string") { rejectCount++; rejections.push({file, reason: "no op_id"}); continue; }
-  opCount++;
-}
-const agencyDir = path.join(root, "agency");
-for (const file of await walkJsonFiles(agencyDir)) {
-  let raw;
-  try { raw = JSON.parse(await readFile(file, "utf8")); } catch (e) { rejectCount++; rejections.push({file, reason: e.message}); continue; }
-  if (typeof raw.title !== "string" && typeof raw.playbook_for !== "string") { rejectCount++; rejections.push({file, reason: "no title"}); continue; }
-  workCount++;
-}
-console.log(`ops: ${opCount}, work: ${workCount}, rejected: ${rejectCount}`);
-if (rejections.length > 0) {
-  console.log("Rejections:");
-  rejections.slice(0, 5).forEach(r => console.log(`  ${r.file}: ${r.reason}`));
+try {
+  const { rows, stats } = await loadSeedRows(root);
+  console.log(
+    `rows: ${rows.length} (${stats.ops} ops, ${stats.work} work) from ${stats.files} files; ` +
+      `${stats.rejected.length} rejected`,
+  );
+  for (const r of stats.rejected) console.log(`  rejected ${r.file}: ${r.reason}`);
+} catch (err) {
+  console.error(`seed would fail: ${err.message}`);
+  process.exitCode = 1;
 }

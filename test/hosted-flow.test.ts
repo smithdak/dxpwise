@@ -20,8 +20,21 @@ import {
   type UpdateProviderConnectionInput,
 } from "../src/app/index.js";
 import { startWebServer } from "../src/web-server.js";
+import { DB_ONLY_RAW, fakeKbDatabase, fixtureDbRows } from "./kb-db-rows.js";
 
 const FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures");
+
+// Tests leave DATABASE_URL unset, so getDatabase() returns undefined unless a test sets rows.
+const kbDatabase = vi.hoisted(() => ({ rows: undefined as unknown[] | undefined }));
+
+vi.mock("../src/db/client.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/db/client.js")>();
+  return {
+    ...original,
+    getDatabase: (databaseUrl?: string) =>
+      kbDatabase.rows ? fakeKbDatabase(kbDatabase.rows) : original.getDatabase(databaseUrl),
+  };
+});
 const USER_A_KEY = "sk-or-v1-user-a-secret-1234";
 const USER_A_OPENAI_KEY = "sk-proj-user-a-openai-5678";
 const USER_A_ANTHROPIC_KEY = "sk-ant-user-a-anthropic-9012";
@@ -663,5 +676,143 @@ describe("hosted provider credential readiness", () => {
       if (previousKbPath === undefined) delete process.env.DXPWISE_KB_PATH;
       else process.env.DXPWISE_KB_PATH = previousKbPath;
     }
+  });
+});
+
+describe("hosted Ask with the KB loaded from Postgres rows", () => {
+  const KB_ENV = [
+    "DXPWISE_KB_PATH",
+    "OPEN_DXP_KB_PATH",
+    "DXPWISE_KB_REF",
+    "OPEN_DXP_KB_REF",
+  ] as const;
+  const previousEnv = new Map<string, string | undefined>();
+  const realFetch = globalThis.fetch;
+  const providerRequests: Array<{ messages: Array<{ role: string; content: string | null }> }> = [];
+  let server: { port: number; close: () => void };
+
+  function completion(message: Record<string, unknown>): Response {
+    return new Response(
+      JSON.stringify({
+        id: "chatcmpl-test",
+        model: "gpt-5-mini",
+        choices: [{ message, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }
+
+  beforeAll(async () => {
+    for (const name of KB_ENV) {
+      previousEnv.set(name, process.env[name]);
+      delete process.env[name];
+    }
+    kbDatabase.rows = await fixtureDbRows();
+
+    // The agent is the real one. Only the model provider's HTTP endpoint is scripted.
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.startsWith("https://api.openai.com/")) return realFetch(input, init);
+      providerRequests.push(JSON.parse(String(init?.body)) as (typeof providerRequests)[number]);
+      if (providerRequests.length === 1) {
+        return completion({
+          content: null,
+          tool_calls: [
+            {
+              id: "call_1",
+              type: "function",
+              function: {
+                name: "get_op",
+                arguments: JSON.stringify({ id: "OP-LIM-001", platform: "acme", version: "v1" }),
+              },
+            },
+          ],
+        });
+      }
+      return completion({
+        content:
+          "A bulk publish job accepts at most 500 items [acme/v1/OP-LIM-001]. Coverage: covered for acme/v1.",
+      });
+    });
+
+    server = await startWebServer({
+      port: 0,
+      store: new MemoryHostedStore() as unknown as AppStore,
+      cipher: new CredentialCipher({
+        currentKeyVersion: 1,
+        keys: new Map([[1, randomBytes(32)]]) as ReadonlyMap<number, Uint8Array>,
+      }),
+      authenticator: {
+        mode: "clerk",
+        async authenticate(req) {
+          return bearer(req) === "user-a"
+            ? { userId: "user-a", orgId: null, sessionId: "session:user-a" }
+            : undefined;
+        },
+      },
+      providerModels: {
+        async list() {
+          return [{ id: "gpt-5-mini", name: "GPT-5 mini" }];
+        },
+      },
+    });
+  });
+
+  afterAll(() => {
+    server.close();
+    vi.restoreAllMocks();
+    kbDatabase.rows = undefined;
+    for (const name of KB_ENV) {
+      const value = previousEnv.get(name);
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  function api(pathname: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("authorization", "Bearer user-a");
+    return fetch(`http://localhost:${server.port}${pathname}`, { ...init, headers });
+  }
+
+  it("searches database rows and reports the bare op ID with the row counts", async () => {
+    const response = await api("/api/search?q=bulk+publish+limits&platform=acme");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      kb_ref: "db",
+      total_ops: 5,
+      total_work: 1,
+      hits: [{ id: "OP-LIM-001", platform: "acme", version: "v1" }],
+    });
+  });
+
+  it("gives the model the complete record through get_op and verifies its citation", async () => {
+    const connected = await api("/api/settings/providers/openai", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ apiKey: USER_A_OPENAI_KEY }),
+    });
+    expect(connected.status).toBe(200);
+
+    const asked = await api("/api/ask", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ q: "How many items can one bulk publish job take on acme v1?" }),
+    });
+    expect(asked.status).toBe(200);
+    expect(await asked.json()).toMatchObject({
+      covered: true,
+      provider: "openai",
+      citations: { valid: ["acme/v1/OP-LIM-001"], invalid: [], ambiguous: [] },
+      sources: [{ id: "acme/v1/OP-LIM-001", where: "acme/v1" }],
+    });
+
+    expect(providerRequests).toHaveLength(2);
+    const toolResults = providerRequests[1].messages.filter((message) => message.role === "tool");
+    expect(toolResults).toHaveLength(1);
+    const record = JSON.parse(String(toolResults[0].content)) as typeof DB_ONLY_RAW;
+    expect(record).toEqual(DB_ONLY_RAW);
+    expect(record.limits.max_batch_size).toBe(500);
   });
 });

@@ -188,27 +188,24 @@ export async function loadAgentContext(): Promise<AgentContext> {
   const explicitPath = process.env.DXPWISE_KB_PATH ?? process.env.OPEN_DXP_KB_PATH;
   let records: IndexedRecord[];
   let ref: string;
-  let dir: string;
   if (db && !explicitPath) {
     const loaded = await loadKbFromDb();
     records = loaded.records;
     ref = process.env.DXPWISE_KB_REF ?? process.env.OPEN_DXP_KB_REF ?? "db";
-    dir = "db";
   } else {
     ref =
       process.env.DXPWISE_KB_REF ??
       process.env.OPEN_DXP_KB_REF ??
       (await readCachedRef()) ??
       DEFAULT_KB_REF;
-    dir = explicitPath ?? kbCacheDir(ref);
-    const loaded = await loadKb(dir);
+    const loaded = await loadKb(explicitPath ?? kbCacheDir(ref));
     records = loaded.records;
   }
   if (records.length === 0) {
     throw new Error("no KB records — run `node scripts/seed-kb.mjs` or `dxpwise kb update`");
   }
   const index = new KbIndex(records);
-  return { index, records, kbRef: ref, kbRoot: dir };
+  return { index, records, kbRef: ref };
 }
 
 export async function createAgentFromEnv(): Promise<

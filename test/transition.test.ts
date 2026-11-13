@@ -9,7 +9,7 @@ const FIXTURE_ROOT = path.join(import.meta.dirname, "fixtures");
 async function fixtureContext(): Promise<AgentContext> {
   const { records } = await loadKb(FIXTURE_ROOT);
   const index = new KbIndex(records);
-  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c", kbRoot: FIXTURE_ROOT };
+  return { index, records, kbRef: "3452acb091f0100a120cd15a30c3dc078080322c" };
 }
 
 describe("transition-intent surfacing in search_ops", () => {

@@ -6,7 +6,9 @@ const FIDELITIES = new Set(["exact", "approximate", "platform-unique"]);
 export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
 export interface IndexedRecord {
+  /** Bare ID: `op_id` for ops (repeats across version tracks), `category/slug` for work. */
   id: string;
+  /** Unique ID: `platform/version/...` for ops, `agency/category/slug` for work. */
   qualifiedId: string;
   kind: "op" | "work";
   platform?: string;
@@ -19,6 +21,8 @@ export interface IndexedRecord {
   asOf?: string;
   confidence?: string;
   filePath: string;
+  /** The complete source record as parsed JSON. `get_op` returns this, so it must not be trimmed. */
+  raw: Record<string, unknown>;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
